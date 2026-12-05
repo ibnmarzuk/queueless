@@ -252,6 +252,7 @@ export async function getBranch(branchId: string): Promise<BranchDetail | null> 
     );
     return {
       ...base,
+      lat: b.lat ?? null, lng: b.lng ?? null,
       hours: b.open_at === "00:00" && b.close_at === "23:59" && b.days.length === 7 ? "24 hours, every day" : `${b.open_at}–${b.close_at}`,
       services: sv.rows.map((x) => ({
         id: x.id, name: x.name, prefix: x.prefix, waiting: x.waiting, est_wait_minutes: Math.ceil((x.waiting * x.avg) / counters),

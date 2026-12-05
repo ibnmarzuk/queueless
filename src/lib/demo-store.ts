@@ -183,6 +183,7 @@ export function getBranch(branchId: string): BranchDetail | null {
   const counters = Math.max(s.counters.filter((c) => c.branchId === b.id).length, 1);
   return {
     ...base,
+    lat: b.lat ?? null, lng: b.lng ?? null,
     hours: b.open === "00:00" && b.close === "23:59" && b.days.length === 7 ? "24 hours, every day" : `${b.open}–${b.close}`,
     services: s.services.filter((x) => x.branchId === b.id && !x.hidden).map((x) => {
       const waiting = s.tickets.filter((t) => t.serviceId === x.id && t.date === today() && QUEUED.includes(t.status)).length;

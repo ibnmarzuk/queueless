@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { IconClock, IconPin, IndustryIcon } from "@/components/icons";
+import { BranchMap } from "@/components/branch-map";
 import { JoinButton } from "@/components/join-button";
 import { Card, Hero, Page } from "@/components/ui";
 import { getBranch } from "@/lib/store";
@@ -40,6 +41,7 @@ export default async function BranchPage({ params }: P) {
         <Card className="flex items-start gap-3 p-4"><IconPin className="mt-0.5 shrink-0 text-teal-700" /><p className="text-slate-800">{b.street_address}{b.lga ? `, ${b.lga}` : ""}, {b.city}, {b.state}{b.postcode ? ` ${b.postcode}` : ""}</p></Card>
         <Card className="flex items-start gap-3 p-4"><IconClock className="mt-0.5 shrink-0 text-teal-700" /><p className="text-slate-800">Hours: {b.hours}<br /><span className="text-sm text-slate-700">{b.waiting} waiting across all services · about {b.est_wait_minutes} min</span></p></Card>
       </div>
+      <BranchMap name={`${b.organisation_name} ${b.branch_name}`} lat={b.lat} lng={b.lng} address={`${b.street_address}, ${b.city}, ${b.state}, Nigeria`} />
       <section aria-labelledby="svc" className="mt-8">
         <h2 id="svc" className="font-display text-3xl font-bold text-ink">Choose a service</h2>
         <ul className="mt-4 space-y-3">
