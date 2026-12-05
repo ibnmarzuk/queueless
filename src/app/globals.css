@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+@theme inline {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+}
+
+html { color-scheme: light; }
+body { background: #f8fafc; color: #0f172a; font-family: var(--font-sans); }
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
