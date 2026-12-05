@@ -1,0 +1,101 @@
+export type Industry = "healthcare" | "banking" | "telecom" | "government" | "education";
+export type TicketStatus =
+  | "waiting" | "notified" | "called" | "serving" | "served" | "skipped" | "no_show" | "cancelled";
+export type TicketSource = "remote" | "qr" | "walk_in";
+export type TicketAction = "serving" | "served" | "skip" | "no_show" | "recall" | "cancel";
+
+export const INDUSTRIES: { value: Industry; label: string }[] = [
+  { value: "healthcare", label: "Hospitals & clinics" },
+  { value: "banking", label: "Banks" },
+  { value: "telecom", label: "Telecom centres" },
+  { value: "government", label: "Government centres" },
+  { value: "education", label: "Universities" },
+];
+
+export interface BranchResult {
+  branch_id: string;
+  branch_name: string;
+  organisation_name: string;
+  industry: Industry;
+  street_address: string;
+  city: string;
+  state: string;
+  lga: string | null;
+  postcode: string | null;
+  distance_km: number | null;
+  waiting: number;
+  est_wait_minutes: number;
+  is_open: boolean;
+}
+
+export interface ServiceInfo {
+  id: string;
+  name: string;
+  prefix: string;
+  waiting: number;
+  est_wait_minutes: number;
+}
+
+export interface BranchDetail extends BranchResult {
+  services: ServiceInfo[];
+  hours: string;
+}
+
+export interface TicketView {
+  ticket_id: string;
+  ticket_number: string;
+  status: TicketStatus;
+  queue_position: number | null;
+  ahead: number | null;
+  est_wait_minutes: number | null;
+  service_name: string;
+  branch_name: string;
+  organisation_name: string;
+  counter_name: string | null;
+  created_at: string;
+}
+
+export interface StaffTicket {
+  id: string;
+  ticket_number: string;
+  status: TicketStatus;
+  name: string;
+  source: TicketSource;
+  counter_name: string | null;
+  created_at: string;
+}
+
+export interface StaffBoard {
+  branch_name: string;
+  organisation_name: string;
+  counters: { id: string; name: string; active: TicketView | null }[];
+  services: { id: string; name: string; prefix: string; waiting: number }[];
+  tickets: StaffTicket[];
+  stats: { waiting: number; served_today: number; avg_wait_minutes: number | null };
+}
+
+export class QueueError extends Error {
+  constructor(public code: string) {
+    super(code);
+  }
+}
+
+export const ERROR_TEXT: Record<string, string> = {
+  already_in_queue: "You already have an active ticket for this service.",
+  sign_in_required: "Please sign in to join a queue.",
+  service_unavailable: "This service is not available right now.",
+  branch_unavailable: "This branch is not available right now.",
+  organisation_unavailable: "This organisation is not available yet.",
+  not_authorised: "You are not allowed to do that.",
+  walk_in_name_required: "Enter the customer's name.",
+  queue_empty: "Nobody is waiting for this service.",
+  counter_busy: "Finish the current customer at this counter first.",
+  counter_unavailable: "That counter is not available.",
+  ticket_not_found: "Ticket not found.",
+};
+
+export function errorText(e: unknown): string {
+  const code = e instanceof QueueError ? e.code : e instanceof Error ? e.message : "";
+  if (code.startsWith("invalid_transition")) return "That action is not possible for this ticket right now.";
+  return ERROR_TEXT[code] ?? "Something went wrong. Please try again.";
+}
