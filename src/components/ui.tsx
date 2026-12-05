@@ -3,14 +3,10 @@ import type { TicketStatus } from "@/lib/types";
 
 export function Logo({ className = "", light = false }: { className?: string; light?: boolean }) {
   return (
-    <Link href="/" className={`inline-flex items-center gap-2 font-bold tracking-tight ${light ? "text-white" : "text-ink"} ${className}`} aria-label="QueueLess home">
-      <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-        <rect width="32" height="32" rx="16" fill={light ? "#c6f36b" : "#0e1f17"} />
-        <circle cx="10" cy="16" r="3" fill={light ? "#0e1f17" : "#c6f36b"} />
-        <circle cx="17" cy="16" r="3" fill={light ? "#0e1f17" : "#c6f36b"} opacity=".7" />
-        <circle cx="24" cy="16" r="3" fill={light ? "#0e1f17" : "#c6f36b"} opacity=".4" />
-      </svg>
-      <span className="text-xl">Queue<span className={light ? "text-teal-200" : "text-teal-700"}>Less</span></span>
+    <Link href="/" className={`inline-flex items-center gap-2 ${light ? "text-white" : "text-ink"} ${className}`} aria-label="QueueLess home">
+      {/* eslint-disable-next-line @next/next/no-img-element */}
+      <img src="/brand/queueless-mark.svg" alt="" width="36" height="36" className="size-9" />
+      <span className="text-xl font-black uppercase italic tracking-tight">Queue<span className={light ? "text-lime-accent" : "text-teal-700"}>Less</span></span>
     </Link>
   );
 }
