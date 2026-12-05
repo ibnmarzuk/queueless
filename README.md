@@ -93,3 +93,12 @@ and a unique partial index for one active ticket per customer and service.
 The older `supabase/migrations` files are kept for reference only and are not used by this backend.
 
 Run the browser suite against Postgres: `DATABASE_URL=postgres://... npm run build && npx next start -p 3100`, then `BASE=http://localhost:3100 npm run test:e2e`.
+
+## Push alerts (installable web app)
+
+Customers can tap **Turn on alerts** on their ticket. When they become "next", are called, or are served, the server sends a Web Push notification, even if the page is closed. The site is also an installable web app (manifest, icons, service worker).
+
+- Needs three environment variables: `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, and optionally `VAPID_SUBJECT` (a `https://` or `mailto:` contact URL). Generate a key pair with `node -e "console.log(require('web-push').generateVAPIDKeys())"`. Without them the button is hidden.
+- Alerts belong to the anonymous customer cookie, so they only reach the device that joined. They need the database (Neon).
+- Android and desktop Chrome, Edge and Firefox work in the browser. iPhone needs the site added to the Home Screen first (iOS 16.4+).
+- Test: start the server with `QL_PUSH_DRY_RUN=1` (logs instead of sending) and run `node e2e/push.mjs`. Real delivery needs a device.

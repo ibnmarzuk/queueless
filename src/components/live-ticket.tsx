@@ -3,6 +3,7 @@ import { useActionState, useEffect, useRef, useState, useTransition } from "reac
 import { QRCodeSVG } from "qrcode.react";
 import { cancelAction, checkInAction, feedbackAction, type FormState } from "@/app/actions";
 import type { TicketView } from "@/lib/types";
+import { AlertsToggle } from "./alerts";
 import { btnGhost, btnPrimary, inputCls, StatusBadge } from "./ui";
 
 const HEADLINE: Record<string, string> = {
@@ -68,6 +69,7 @@ export function LiveTicket({ initial }: { initial: TicketView }) {
             <div><dt className="text-slate-700">Est. wait</dt><dd className="font-display tnum text-3xl font-bold text-ink">{t.est_wait_minutes}<span className="text-sm font-medium"> min</span></dd></div>
           </dl>
         )}
+        {live && <AlertsToggle />}
         {offline && <p role="status" className="text-sm text-amber-800">You look offline. Your place is safe. We will update when you reconnect.</p>}
         {live && origin && (
           <div className="flex flex-col items-center gap-1">
