@@ -3,12 +3,12 @@ import type { TicketStatus } from "@/lib/types";
 
 export function Logo({ className = "", light = false }: { className?: string; light?: boolean }) {
   return (
-    <Link href="/" className={`inline-flex items-center gap-2 font-bold tracking-tight ${light ? "text-white" : "text-slate-900"} ${className}`} aria-label="QueueLess home">
+    <Link href="/" className={`inline-flex items-center gap-2 font-bold tracking-tight ${light ? "text-white" : "text-ink"} ${className}`} aria-label="QueueLess home">
       <svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true">
-        <rect width="32" height="32" rx="9" fill={light ? "#fff" : "#0f766e"} />
-        <circle cx="10" cy="16" r="3" fill={light ? "#0f766e" : "#fff"} />
-        <circle cx="17" cy="16" r="3" fill={light ? "#0f766e" : "#fff"} opacity=".7" />
-        <circle cx="24" cy="16" r="3" fill={light ? "#0f766e" : "#fff"} opacity=".4" />
+        <rect width="32" height="32" rx="16" fill={light ? "#c6f36b" : "#0e1f17"} />
+        <circle cx="10" cy="16" r="3" fill={light ? "#0e1f17" : "#c6f36b"} />
+        <circle cx="17" cy="16" r="3" fill={light ? "#0e1f17" : "#c6f36b"} opacity=".7" />
+        <circle cx="24" cy="16" r="3" fill={light ? "#0e1f17" : "#c6f36b"} opacity=".4" />
       </svg>
       <span className="text-xl">Queue<span className={light ? "text-teal-200" : "text-teal-700"}>Less</span></span>
     </Link>
@@ -44,7 +44,7 @@ export function PageHeader({ title, sub, actions }: { title: string; sub?: strin
 }
 
 export function Card({ children, className = "" }: { children: React.ReactNode; className?: string }) {
-  return <div className={`relative rounded-2xl border border-slate-200 bg-white p-5 shadow-sm ${className}`}>{children}</div>;
+  return <div className={`relative rounded-3xl border border-black/5 bg-white p-5 shadow-[0_1px_2px_rgba(14,31,23,0.04),0_8px_24px_-12px_rgba(14,31,23,0.12)] ${className}`}>{children}</div>;
 }
 
 export function Stat({ label, value, hint }: { label: string; value: React.ReactNode; hint?: string }) {
@@ -78,11 +78,11 @@ export function Bars({ data, label }: { data: { label: string; value: number }[]
 }
 
 export const btnPrimary =
-  "inline-flex min-h-11 items-center justify-center rounded-xl bg-teal-700 px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-teal-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60";
+  "inline-flex min-h-11 items-center justify-center rounded-full bg-ink px-5 py-2 text-sm font-semibold text-white shadow-sm hover:bg-teal-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60";
 export const btnGhost =
-  "inline-flex min-h-11 items-center justify-center rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60";
+  "inline-flex min-h-11 items-center justify-center rounded-full border border-black/10 bg-white px-4 py-2 text-sm font-semibold text-slate-800 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700 disabled:opacity-60";
 export const btnDanger =
-  "inline-flex min-h-11 items-center justify-center rounded-xl border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-800 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-60";
+  "inline-flex min-h-11 items-center justify-center rounded-full border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-800 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-60";
 export const inputCls =
   "min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700";
 export const labelCls = "mb-1 block text-sm font-medium text-slate-800";

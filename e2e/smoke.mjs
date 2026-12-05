@@ -25,7 +25,7 @@ const signIn = async (p, code, path) => {
 // ── discovery
 const a = await ctx();
 await a.goto("/");
-ok("home headline", (await a.locator("h1").innerText()).includes("Less waiting"));
+ok("home headline", (await a.locator("h1").innerText()).includes("Keep your place in line"));
 ok("home lists the five sectors", await seen(a.getByRole("heading", { name: "Government centres" })));
 await a.goto("/search?industry=healthcare");
 ok("search finds Adeyemi Family Clinic", await seen(a.getByText("Adeyemi Family Clinic")));

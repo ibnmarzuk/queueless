@@ -33,48 +33,90 @@ const FAQ = [
   ["Is my information visible to others?", "Public screens show ticket numbers only, never names or details. Staff see only their own branch, and every queue action is logged."],
 ];
 
+const ROW_A = ["General consultation", "A-014", "SIM replacement", "Account opening", "L-007", "Pharmacy collection", "NIN enrolment", "S-021", "Bursary clearance"];
+const ROW_B = ["Laboratory", "Customer care", "R-003", "Out-patient registration", "Card collection", "N-018", "Passport photo", "C-009", "Complaints desk"];
+
+function Chips({ row }: { row: 0 | 1 }) {
+  return (
+    <>
+      {(row === 0 ? ROW_A : ROW_B).map((x) => /^[A-Z]-\d+$/.test(x)
+        ? <span key={x} className="shrink-0 rounded-full bg-ink px-5 py-3 font-mono text-sm font-bold text-lime-accent">{x}</span>
+        : <span key={x} className="shrink-0 rounded-full bg-white px-5 py-3 text-sm font-medium text-slate-700 ring-1 ring-black/5">{x}</span>)}
+    </>
+  );
+}
+
 export default function Home() {
   return (
     <>
-      <section className="relative overflow-hidden bg-gradient-to-br from-teal-950 via-teal-900 to-teal-700 text-white">
-        <div className="mx-auto grid max-w-6xl items-center gap-10 px-4 py-12 lg:grid-cols-[1.15fr_.85fr] lg:py-20">
+      <section className="relative overflow-hidden">
+        <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 pb-10 pt-10 lg:grid-cols-[1.05fr_.95fr] lg:pb-16 lg:pt-16">
           <div>
-            <p className="inline-flex items-center gap-2 rounded-full bg-white/10 px-3 py-1 text-sm font-medium text-teal-50 ring-1 ring-white/20">
-              <span className="size-2 rounded-full bg-emerald-300" aria-hidden="true" /> Now piloting in Ilorin, Kwara State
+            <p className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-sm font-medium text-slate-800 shadow-sm ring-1 ring-black/5">
+              <span className="size-2 rounded-full bg-teal-600" aria-hidden="true" /> Now piloting in Ilorin, Kwara State
             </p>
-            <h1 className="mt-4 text-4xl font-extrabold tracking-tight sm:text-5xl lg:text-6xl">Less waiting.<br />Better service.</h1>
-            <p className="mt-4 max-w-xl text-lg text-teal-50">
-              Join the queue from wherever you are, watch your place move in real time, and walk in when it is your turn. For clinics, banks, telecom centres, government offices and universities.
-            </p>
-            <div className="mt-6 max-w-xl"><SearchForm id="hero" /></div>
-            <p className="mt-3 text-sm text-teal-100">No smartphone? Ask the branch front desk to register you.</p>
-          </div>
-          <div className="mx-auto w-full max-w-xs" aria-hidden="true">
-            <div className="rotate-2 rounded-[2rem] bg-slate-950 p-3 shadow-2xl ring-1 ring-white/20">
-              <div className="overflow-hidden rounded-[1.5rem] bg-white text-slate-900">
-                <div className="bg-slate-800 px-4 py-3 text-white"><p className="text-xs opacity-80">Adeyemi Family Clinic · Tanke</p><p className="text-sm font-semibold">General consultation</p></div>
-                <div className="space-y-3 p-4 text-center">
-                  <p className="text-xs text-slate-600">Your number</p>
-                  <p className="text-5xl font-extrabold">A-042</p>
-                  <span className="inline-block rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-900">You&apos;re next</span>
-                  <div className="grid grid-cols-3 gap-2 rounded-xl bg-slate-50 p-2 text-xs"><div><p className="text-slate-600">Position</p><p className="text-lg font-bold">3</p></div><div><p className="text-slate-600">Ahead</p><p className="text-lg font-bold">2</p></div><div><p className="text-slate-600">Est. wait</p><p className="text-lg font-bold">18m</p></div></div>
-                  <div className="mx-auto grid size-24 grid-cols-6 gap-0.5 rounded-lg bg-white p-1 ring-1 ring-slate-200">{Array.from({ length: 36 }, (_, i) => <span key={i} className={[0,1,2,5,6,8,10,11,12,14,17,18,20,22,23,24,27,29,30,32,33,35].includes(i) ? "bg-slate-900" : "bg-slate-100"} />)}</div>
-                </div>
-              </div>
+            <h1 className="mt-5 text-5xl font-light leading-[1.02] tracking-[-0.04em] text-ink sm:text-6xl lg:text-7xl">
+              Skip the crowd.<br /><strong className="font-extrabold">Keep your place in line.</strong>
+            </h1>
+            <p className="mt-5 max-w-md text-lg text-slate-700">Live queues for clinics, banks and service centres, on your phone. Arrive when it is your turn.</p>
+            <div className="mt-7 flex flex-wrap gap-3">
+              <Link href="/search" className="inline-flex min-h-12 items-center gap-3 rounded-full bg-ink py-1.5 pl-6 pr-1.5 text-sm font-semibold text-white hover:bg-teal-900">
+                Find a queue<span aria-hidden="true" className="flex size-9 items-center justify-center rounded-full bg-lime-accent text-ink">↗</span>
+              </Link>
+              <a href="#how" className="inline-flex min-h-12 items-center rounded-full bg-white px-6 text-sm font-semibold text-ink shadow-sm ring-1 ring-black/5 hover:bg-slate-50">See how it works</a>
             </div>
-            <p className="mt-3 text-center text-xs text-teal-100">Illustrative ticket</p>
+            <p className="mt-4 text-sm text-slate-700">No smartphone? Ask the branch front desk to register you.</p>
+          </div>
+
+          <div className="relative mx-auto aspect-square w-full max-w-md lg:max-w-none" aria-hidden="true">
+            <div className="absolute inset-[8%] rounded-full bg-[radial-gradient(circle_at_35%_30%,#2f7a55,#123d2c_58%,#0a2a1d)] shadow-[0_40px_80px_-30px_rgba(14,31,23,0.6)]" />
+            <div className="dots absolute inset-[8%] rounded-full opacity-60 [mask-image:radial-gradient(circle,#000_55%,transparent_72%)]" />
+            <svg viewBox="0 0 100 100" className="absolute inset-[8%] size-[84%] text-lime-accent" fill="none" stroke="currentColor" strokeWidth=".6">
+              <circle cx="50" cy="50" r="44" strokeDasharray="1 3" />
+              <path d="M18 62 C 30 30, 62 24, 82 40" strokeWidth=".9" />
+              <circle cx="18" cy="62" r="2" fill="currentColor" /><circle cx="50" cy="31" r="2" fill="currentColor" /><circle cx="82" cy="40" r="2" fill="currentColor" />
+            </svg>
+
+            <div className="floaty absolute left-[2%] top-[14%] flex items-center gap-2 rounded-full bg-white/90 py-2 pl-2 pr-4 shadow-lg ring-1 ring-black/5">
+              <span className="flex size-8 items-center justify-center rounded-full bg-ink text-xs text-lime-accent">✓</span>
+              <span className="text-xs leading-tight"><b className="block text-ink">Ticket A-042 issued</b><span className="text-slate-600">General consultation</span></span>
+            </div>
+            <div className="floaty absolute right-[0%] top-[36%] flex items-center gap-2 rounded-full bg-white/90 py-2 pl-2 pr-4 shadow-lg ring-1 ring-black/5 [animation-delay:-2s]">
+              <span className="flex size-8 items-center justify-center rounded-full bg-ink text-xs text-lime-accent">2</span>
+              <span className="text-xs leading-tight"><b className="block text-ink">2 people ahead</b><span className="text-slate-600">About 18 minutes</span></span>
+            </div>
+            <div className="floaty absolute bottom-[8%] right-[6%] flex items-center gap-2 rounded-full bg-white/90 py-2 pl-2 pr-4 shadow-lg ring-1 ring-black/5 [animation-delay:-4s]">
+              <span className="flex size-8 items-center justify-center rounded-full bg-lime-accent text-xs text-ink">●</span>
+              <span className="text-xs leading-tight"><b className="block text-ink">You&apos;re next</b><span className="text-slate-600">Head to Counter 2</span></span>
+            </div>
+
+            <div className="absolute bottom-[10%] left-[6%] w-[38%] -rotate-6 rounded-3xl bg-[#faf9f4] p-3 shadow-2xl ring-1 ring-black/10">
+              <p className="text-[10px] font-medium text-slate-600">Your number</p>
+              <p className="text-3xl font-extrabold tracking-tight text-ink sm:text-4xl">A-042</p>
+              <div className="mt-2 space-y-1.5"><div className="h-1.5 w-full rounded-full bg-teal-800" /><div className="h-1.5 w-4/5 rounded-full bg-teal-800/40" /><div className="h-1.5 w-3/5 rounded-full bg-teal-800/40" /></div>
+              <span className="mt-3 inline-block rounded-full bg-lime-accent px-2 py-0.5 text-[10px] font-bold text-ink">Position 3</span>
+            </div>
           </div>
         </div>
+
+        <div className="relative pb-14" aria-hidden="true">
+          <div className="marquee"><div className="marquee-track">{[0, 1].map((k) => <Chips key={k} row={0} />)}</div></div>
+          <div className="marquee mt-3"><div className="marquee-track rev">{[0, 1].map((k) => <Chips key={k} row={1} />)}</div></div>
+        </div>
+        <p className="mx-auto -mt-2 mb-10 w-fit rounded-full bg-ink px-6 py-3 text-center text-lg font-semibold tracking-tight text-white shadow-xl sm:text-xl">
+          Long lines. No updates. <span className="text-lime-accent">No place.</span>
+        </p>
+        <div className="mx-auto max-w-3xl px-4"><SearchForm id="hero" /></div>
       </section>
 
       <Page>
         <section aria-labelledby="sectors" className="py-6">
-          <h2 id="sectors" className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Built for the places we wait most</h2>
+          <h2 id="sectors" className="text-3xl font-light tracking-[-0.03em] text-ink sm:text-4xl">Built for the places we wait most</h2>
           <p className="mt-2 max-w-2xl text-slate-700">One platform, five sectors, each with its own services and rules.</p>
           <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {SECTORS.map((s) => (
               <li key={s.i}>
-                <Link href={`/search?industry=${s.i}`} className="group flex h-full flex-col gap-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm transition hover:border-teal-600 hover:shadow-md">
+                <Link href={`/search?industry=${s.i}`} className="group flex h-full flex-col gap-3 rounded-3xl border border-black/5 bg-white p-5 shadow-sm transition hover:border-teal-600 hover:shadow-md">
                   <span className="flex size-12 items-center justify-center rounded-xl bg-teal-50 text-teal-800"><IndustryIcon industry={s.i} /></span>
                   <h3 className="text-lg font-semibold text-slate-900">{s.t}</h3>
                   <p className="text-sm text-slate-700">{s.d}</p>
@@ -90,12 +132,12 @@ export default function Home() {
           </ul>
         </section>
 
-        <section aria-labelledby="how" className="py-10">
-          <h2 id="how" className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">How it works</h2>
+        <section id="how" aria-labelledby="how-h" className="scroll-mt-24 py-10">
+          <h2 id="how-h" className="text-3xl font-light tracking-[-0.03em] text-ink sm:text-4xl">How it works</h2>
           <ol className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map(([t, d], i) => (
-              <li key={t} className="rounded-2xl border border-slate-200 bg-white p-5">
-                <span className="flex size-9 items-center justify-center rounded-full bg-teal-700 text-sm font-bold text-white">{i + 1}</span>
+              <li key={t} className="rounded-3xl border border-black/5 bg-white p-5">
+                <span className="flex size-9 items-center justify-center rounded-full bg-ink text-sm font-bold text-lime-accent">{i + 1}</span>
                 <h3 className="mt-3 font-semibold text-slate-900">{t}</h3>
                 <p className="mt-1 text-sm text-slate-700">{d}</p>
               </li>
@@ -103,12 +145,12 @@ export default function Home() {
           </ol>
         </section>
 
-        <section aria-labelledby="ways" className="rounded-3xl bg-slate-900 px-5 py-10 text-white sm:px-10">
+        <section aria-labelledby="ways" className="rounded-[2rem] bg-ink px-5 py-10 text-white sm:px-10">
           <h2 id="ways" className="text-2xl font-bold tracking-tight sm:text-3xl">Three ways to join, so nobody is excluded</h2>
           <ul className="mt-6 grid gap-4 md:grid-cols-3">
             {WAYS.map((w) => (
               <li key={w.t} className="rounded-2xl bg-white/5 p-5 ring-1 ring-white/10">
-                <w.icon className="text-teal-300" />
+                <w.icon className="text-lime-accent" />
                 <h3 className="mt-3 text-lg font-semibold">{w.t}</h3>
                 <p className="mt-1 text-sm text-slate-200">{w.d}</p>
               </li>
@@ -122,7 +164,7 @@ export default function Home() {
             { t: "For customers", icon: IconClock, items: ["Find nearby branches by area, name, postcode or GPS", "See live position and estimated wait", "Alerts when your turn is close and when you are called", "Cancel any time, rate your visit afterwards"] },
             { t: "For organisations", icon: IconChart, items: ["One screen to call, serve, skip and recall", "Branches, services, counters and opening hours in one place", "Wait times, peaks, no-shows and satisfaction", "Role-based access and a full audit trail"] },
           ].map((c) => (
-            <div key={c.t} className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
+            <div key={c.t} className="rounded-3xl border border-black/5 bg-white p-6 shadow-sm">
               <div className="flex items-center gap-3"><span className="flex size-11 items-center justify-center rounded-xl bg-teal-50 text-teal-800"><c.icon /></span><h3 className="text-xl font-semibold text-slate-900">{c.t}</h3></div>
               <ul className="mt-4 space-y-2">
                 {c.items.map((x) => <li key={x} className="flex gap-2 text-slate-800"><IconCheck className="mt-0.5 size-5 shrink-0 text-teal-700" />{x}</li>)}
@@ -138,7 +180,7 @@ export default function Home() {
             { icon: IconBell, t: "Honest estimates", d: "Times are shown as estimates and recalculated as the queue moves. We never promise what we cannot know." },
             { icon: IconShield, t: "Private by design", d: "Public screens show numbers, not names. Staff see only their branch. Priority rules are set by the organisation, never sold." },
           ].map((c) => (
-            <div key={c.t} className="rounded-2xl border border-slate-200 bg-white p-5">
+            <div key={c.t} className="rounded-3xl border border-black/5 bg-white p-5">
               <c.icon className="text-teal-700" />
               <h3 className="mt-3 font-semibold text-slate-900">{c.t}</h3>
               <p className="mt-1 text-sm text-slate-700">{c.d}</p>
@@ -147,8 +189,8 @@ export default function Home() {
         </section>
 
         <section aria-labelledby="faq" className="mx-auto max-w-3xl py-12">
-          <h2 id="faq" className="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Questions</h2>
-          <div className="mt-6 divide-y divide-slate-200 rounded-2xl border border-slate-200 bg-white">
+          <h2 id="faq" className="text-3xl font-light tracking-[-0.03em] text-ink sm:text-4xl">Questions</h2>
+          <div className="mt-6 divide-y divide-slate-200 rounded-3xl border border-black/5 bg-white">
             {FAQ.map(([q, a]) => (
               <details key={q} className="group p-4">
                 <summary className="flex min-h-11 cursor-pointer list-none items-center justify-between gap-3 font-semibold text-slate-900 [&::-webkit-details-marker]:hidden">
@@ -160,12 +202,12 @@ export default function Home() {
           </div>
         </section>
 
-        <section className="rounded-3xl bg-gradient-to-br from-teal-900 to-teal-700 p-8 text-white sm:p-12">
+        <section className="rounded-[2rem] bg-teal-900 p-8 text-white sm:p-12">
           <h2 className="text-2xl font-bold sm:text-3xl">Run a clinic, bank branch or service centre?</h2>
           <p className="mt-2 max-w-2xl text-teal-50">Give customers a live queue and give your staff one calm screen. Register your organisation to join the Ilorin pilot.</p>
           <div className="mt-5 flex flex-wrap gap-3">
-            <Link href="/business" className="inline-flex min-h-11 items-center rounded-xl bg-white px-5 font-semibold text-teal-900 hover:bg-teal-50">Register your organisation</Link>
-            <Link href="/signin" className="inline-flex min-h-11 items-center rounded-xl border border-white/40 px-5 font-semibold text-white hover:bg-white/10">Staff sign in</Link>
+            <Link href="/business" className="inline-flex min-h-11 items-center rounded-full bg-lime-accent px-6 font-semibold text-ink hover:brightness-95">Register your organisation</Link>
+            <Link href="/signin" className="inline-flex min-h-11 items-center rounded-full border border-white/40 px-6 font-semibold text-white hover:bg-white/10">Staff sign in</Link>
           </div>
         </section>
       </Page>

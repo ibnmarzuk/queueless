@@ -5,7 +5,7 @@ import { signOutAction } from "@/app/actions";
 import { IconBell, IconMenu } from "./icons";
 import { Logo } from "./ui";
 
-const navLink = "rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-100 hover:text-slate-900";
+const navLink = "rounded-full px-3 py-2 text-sm font-medium text-slate-700 hover:bg-black/5 hover:text-ink";
 
 export async function Header() {
   const role = await getRole();
@@ -20,28 +20,28 @@ export async function Header() {
     </>
   );
   return (
-    <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 backdrop-blur">
-      <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3">
+    <header className="sticky top-3 z-40 px-3 pt-3">
+      <div className="mx-auto flex max-w-5xl items-center justify-between gap-2 rounded-full border border-black/5 bg-white/85 py-1.5 pl-4 pr-1.5 shadow-[0_8px_30px_-12px_rgba(14,31,23,0.25)] backdrop-blur">
         <Logo />
         <nav aria-label="Main" className="hidden items-center gap-1 md:flex">{links}</nav>
         <div className="flex items-center gap-2">
-          <Link href="/notifications" className="relative inline-flex size-11 items-center justify-center rounded-lg text-slate-700 hover:bg-slate-100" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}>
+          <Link href="/notifications" className="relative inline-flex size-11 items-center justify-center rounded-lg text-slate-700 hover:bg-black/5" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}>
             <IconBell />
-            {unread > 0 && <span className="absolute right-1.5 top-1.5 flex min-w-5 items-center justify-center rounded-full bg-teal-700 px-1 text-[11px] font-bold leading-5 text-white">{unread}</span>}
+            {unread > 0 && <span className="absolute right-1.5 top-1.5 flex min-w-5 items-center justify-center rounded-full bg-ink px-1 text-[11px] font-bold leading-5 text-white">{unread}</span>}
           </Link>
           {role ? (
             <>
-              <Link href={consoleHref} className="hidden min-h-11 items-center rounded-lg bg-slate-900 px-4 text-sm font-semibold text-white hover:bg-slate-800 sm:inline-flex">
+              <Link href={consoleHref} className="hidden min-h-11 items-center rounded-full bg-ink px-4 text-sm font-semibold text-white hover:bg-teal-900 sm:inline-flex">
                 {role === "admin" ? "Admin" : role === "org" ? "Organisation" : "Staff"} console
               </Link>
-              <form action={signOutAction} className="hidden sm:block"><button className="min-h-11 rounded-lg px-3 text-sm font-medium text-slate-700 hover:bg-slate-100">Sign out</button></form>
+              <form action={signOutAction} className="hidden sm:block"><button className="min-h-11 rounded-full px-3 text-sm font-medium text-slate-700 hover:bg-black/5">Sign out</button></form>
             </>
           ) : (
-            <Link href="/signin" className="hidden min-h-11 items-center rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-800 hover:bg-slate-50 sm:inline-flex">Staff sign in</Link>
+            <Link href="/signin" className="hidden min-h-11 items-center gap-2 rounded-full bg-ink py-1 pl-4 pr-1 text-sm font-semibold text-white hover:bg-teal-900 sm:inline-flex">Staff sign in<span aria-hidden="true" className="flex size-9 items-center justify-center rounded-full bg-lime-accent text-ink">↗</span></Link>
           )}
           <details className="relative md:hidden">
-            <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-lg text-slate-800 hover:bg-slate-100 [&::-webkit-details-marker]:hidden" aria-label="Menu"><IconMenu /></summary>
-            <div className="absolute right-0 mt-2 flex w-56 flex-col gap-1 rounded-2xl border border-slate-200 bg-white p-2 shadow-lg">
+            <summary className="flex size-11 cursor-pointer list-none items-center justify-center rounded-full text-slate-800 hover:bg-black/5 [&::-webkit-details-marker]:hidden" aria-label="Menu"><IconMenu /></summary>
+            <div className="absolute right-0 mt-3 flex w-56 flex-col gap-1 rounded-3xl border border-black/5 bg-white p-2 shadow-xl">
               {links}
               <hr className="my-1 border-slate-200" />
               {role ? (
@@ -61,7 +61,7 @@ export async function Header() {
 export function Footer() {
   const col = "text-sm text-slate-600 hover:text-slate-900";
   return (
-    <footer className="mt-auto border-t border-slate-200 bg-white">
+    <footer className="mt-auto border-t border-black/5 bg-white/60">
       <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-3 lg:col-span-1">
           <Logo />
