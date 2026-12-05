@@ -17,7 +17,7 @@ Working MVP against the PRD, running on an **in-memory demo backend** (`src/lib/
 | Staff console: call next, serve, complete, skip, no-show, recall, walk-ins, arrival badge | Built |
 | Organisation dashboard: analytics (wait, service time, completion, no-show, ratings, busiest hours), branches, services, counters, hours, printable QR posters | Built |
 | Platform admin: review/approve/suspend organisations, plans, activity log | Built |
-| Role-based access (staff < organisation < admin) | Built with demo access codes |
+| Role-based access (staff < organisation < admin) | Built. Real accounts when a database is connected (demo codes otherwise) |
 | Postgres schema, atomic queue functions, row level security, audit log | Built and tested (`0001_core.sql`, `0002_modules.sql`) |
 | Supabase Auth and Realtime, individual staff accounts, staff-to-counter assignment | **Not wired yet** |
 | SMS / WhatsApp / email delivery, subscriptions and payments | Not started |
@@ -30,6 +30,18 @@ Working MVP against the PRD, running on an **in-memory demo backend** (`src/lib/
 npm install
 npm run dev          # http://localhost:3000
 ```
+
+### Accounts (when `DATABASE_URL` is set)
+
+Real email + password accounts. The shared demo codes are **switched off** in this mode.
+
+- The first super admin comes from two private environment variables, read once on first start: `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD`. They must change that password at first sign-in.
+- The super admin creates organisation admins and staff at `/team`. Organisation admins create staff for their own organisation. Each new account gets a one-time temporary password shown once, and the person must replace it at first sign-in.
+- Staff see only their own branch. Organisation admins see only their own organisation. Disabling an account signs that person out immediately. Five wrong passwords lock an account for 15 minutes.
+- Passwords are stored as salted scrypt hashes. Sessions are signed cookies (`AUTH_SECRET` optional; derived from the database URL if unset).
+- Test: start the server with a Postgres `DATABASE_URL` and the two `SUPER_ADMIN_*` variables, then `node e2e/auth.mjs` with the same two variables.
+
+### Demo mode (no database)
 
 Demo access codes (set with env vars to change them), entered at `/signin`:
 

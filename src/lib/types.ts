@@ -136,6 +136,10 @@ export const ERROR_TEXT: Record<string, string> = {
   counter_busy: "Finish the current customer at this counter first.",
   counter_unavailable: "That counter is not available.",
   ticket_not_found: "Ticket not found.",
+  bad_login: "That email or password is not correct.",
+  locked: "Too many wrong attempts. Try again in 15 minutes.",
+  weak_password: "Use at least 10 characters, different from the current one.",
+  email_taken: "An account with that email already exists.",
 };
 
 export function errorText(e: unknown): string {

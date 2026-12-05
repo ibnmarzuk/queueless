@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import { INDUSTRIES, type OrgStatus, type Plan } from "@/lib/types";
 import { Card, Page, PageHeader, Stat, btnDanger, btnGhost, btnPrimary } from "@/components/ui";
 import { listOrganisations, platformStats, recentAudit } from "@/lib/store";
-import { requireRole } from "@/lib/session";
+import Link from "next/link";
+import { liveAuth, requireRole } from "@/lib/session";
 import { setOrgPlanAction, setOrgStatusAction } from "../actions";
 
 export const metadata: Metadata = { title: "Platform admin" };
@@ -20,7 +21,7 @@ export default async function Admin() {
   const audit = await recentAudit(20);
   return (
     <Page>
-      <PageHeader eyebrow="QueueLess team" title="Platform admin" sub="Review organisations and keep an eye on activity." />
+      <PageHeader eyebrow="QueueLess team" title="Platform admin" sub="Review organisations and keep an eye on activity." actions={liveAuth() ? <Link href="/team" className={btnPrimary}>Team &amp; logins</Link> : undefined} />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
         <Stat label="Live organisations" value={stats.organisations} />
         <Stat label="Awaiting review" value={stats.pending} />

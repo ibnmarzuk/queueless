@@ -4,7 +4,7 @@ import { notFound } from "next/navigation";
 import { AddCounterForm, AddServiceForm, BranchForm } from "@/components/org-forms";
 import { Card, Page, PageHeader, btnGhost } from "@/components/ui";
 import { getBranchAdmin } from "@/lib/store";
-import { requireRole } from "@/lib/session";
+import { assertBranch, requireRole } from "@/lib/session";
 import { toggleServiceAction } from "@/app/actions";
 
 export const metadata: Metadata = { title: "Manage branch" };
@@ -13,6 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function BranchAdminPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   await requireRole("org", `/org/branches/${id}`);
+  await assertBranch(id).catch(() => notFound());
   const b = await getBranchAdmin(id);
   if (!b) notFound();
   return (

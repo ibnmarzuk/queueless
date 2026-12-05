@@ -50,4 +50,13 @@ create index if not exists notifications_customer on notifications(customer_id, 
 create table if not exists audit (
   id bigserial primary key, at timestamptz not null default now(), text text not null
 );
+create table if not exists users (
+  id text primary key, email text not null, name text not null,
+  role text not null check (role in ('staff','org','admin')),
+  org_id text references organisations(id) on delete cascade,
+  branch_id text references branches(id) on delete set null,
+  password_hash text not null, must_change boolean not null default true, active boolean not null default true,
+  failed int not null default 0, locked_until timestamptz, created_at timestamptz not null default now()
+);
+create unique index if not exists users_email on users(lower(email));
 `;

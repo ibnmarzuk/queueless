@@ -347,7 +347,7 @@ export function staffBoard(branchId: string): StaffBoard | null {
 }
 
 export function listBranchesForStaff() {
-  return S().branches.map((b) => ({ id: b.id, name: `${S().orgs.find((o) => o.id === b.orgId)!.name} — ${b.name}` }));
+  return S().branches.map((b) => ({ id: b.id, org_id: b.orgId, name: `${S().orgs.find((o) => o.id === b.orgId)!.name} — ${b.name}` }));
 }
 
 export function registerOrganisation(input: { name: string; industry: Industry; city: string; state: string; street: string }) {

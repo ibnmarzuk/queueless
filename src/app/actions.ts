@@ -4,7 +4,8 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import * as store from "@/lib/store";
-import { getCustomerId, hasRole, requireRole, roleCookie, roleFromCode } from "@/lib/session";
+import { assertBranch, assertOrg, assertService, assertTicket, currentUser, getCustomerId, hasRole, liveAuth, requireRole, roleCookie, roleFromCode, SESSION_MAX_AGE, sessionCookie } from "@/lib/session";
+import * as auth from "@/lib/pg-auth";
 import { errorText, Industry, INDUSTRIES, OrgStatus, Plan, QueueError, TicketAction, TicketSource } from "@/lib/types";
 
 export interface FormState { error?: string; ok?: string; values?: Record<string, string | string[]> }
@@ -78,23 +79,85 @@ export async function markReadAction() {
 
 // ───────── sign in ─────────
 export async function signInAction(_p: FormState, form: FormData): Promise<FormState> {
+  const next = str(form, "next");
+  const safe = next.startsWith("/") && !next.startsWith("//") ? next : "";
+  const jar = await cookies();
+  if (liveAuth()) {
+    let u;
+    try {
+      u = await auth.login(str(form, "email"), String(form.get("password") ?? ""));
+    } catch (e) {
+      return { error: errorText(e), values: { email: str(form, "email"), next } };
+    }
+    jar.set("ql_sess", sessionCookie(u.id), { httpOnly: true, secure: process.env.NODE_ENV === "production", sameSite: "lax", maxAge: SESSION_MAX_AGE, path: "/" });
+    if (u.mustChange) redirect("/account/password");
+    redirect(safe || (u.role === "admin" ? "/admin" : u.role === "org" ? "/org" : "/staff"));
+  }
   const role = roleFromCode(str(form, "code"));
   if (!role) return { error: "That access code is not correct." };
-  (await cookies()).set("ql_role", roleCookie(role), { httpOnly: true, sameSite: "lax", maxAge: 60 * 60 * 12, path: "/" });
-  const next = str(form, "next");
-  const home = role === "admin" ? "/admin" : role === "org" ? "/org" : "/staff";
-  redirect(next.startsWith("/") && !next.startsWith("//") ? next : home);
+  jar.set("ql_role", roleCookie(role), { httpOnly: true, sameSite: "lax", maxAge: SESSION_MAX_AGE, path: "/" });
+  redirect(safe || (role === "admin" ? "/admin" : role === "org" ? "/org" : "/staff"));
 }
 
 export async function signOutAction() {
-  (await cookies()).delete("ql_role");
+  const jar = await cookies();
+  jar.delete("ql_role");
+  jar.delete("ql_sess");
   redirect("/");
+}
+
+export async function changePasswordAction(_p: FormState, form: FormData): Promise<FormState> {
+  const u = await currentUser();
+  if (!u) redirect("/signin");
+  const next = String(form.get("next") ?? "");
+  if (next !== String(form.get("confirm") ?? "")) return { error: "The two new passwords do not match." };
+  try {
+    await auth.changePassword(u.id, String(form.get("current") ?? ""), next);
+  } catch (e) {
+    return { error: errorText(e) };
+  }
+  redirect(u.role === "admin" ? "/admin" : u.role === "org" ? "/org" : "/staff");
+}
+
+// ───────── team (accounts) ─────────
+export async function createUserAction(_p: FormState, form: FormData): Promise<FormState> {
+  try {
+    const me = await currentUser();
+    if (!me || me.role === "staff") throw new QueueError("not_authorised");
+    const role = str(form, "role") as "staff" | "org" | "admin";
+    if (!["staff", "org", "admin"].includes(role)) throw new QueueError("invalid_input");
+    const r = await auth.createUser(me, {
+      name: str(form, "name"), email: str(form, "email"), role,
+      orgId: me.role === "org" ? me.orgId : str(form, "orgId") || null, branchId: str(form, "branchId") || null,
+    });
+    revalidatePath("/team");
+    return { ok: `Account created. Temporary password: ${r.password}. Share it privately. It is shown only once, and ${str(form, "name")} must choose a new one at first sign-in.` };
+  } catch (e) {
+    return { error: errorText(e), values: snapshot(form) };
+  }
+}
+export async function resetPasswordAction(userId: string, _p: FormState, _f: FormData): Promise<FormState> {
+  try {
+    const me = await currentUser();
+    if (!me) throw new QueueError("not_authorised");
+    const pw = await auth.resetPassword(me, userId);
+    return { ok: `New temporary password: ${pw}. Shown only once.` };
+  } catch (e) {
+    return { error: errorText(e) };
+  }
+}
+export async function setActiveAction(userId: string, active: boolean) {
+  const me = await currentUser();
+  if (!me) redirect("/signin");
+  await auth.setActive(me, userId, active);
+  revalidatePath("/team");
 }
 
 // ───────── staff ─────────
 export async function callNextAction(branchId: string, counterId: string, serviceId: string): Promise<FormState> {
   try {
     await guard("staff");
+    await assertBranch(branchId);
     const t = await store.callNext(branchId, counterId, serviceId);
     revalidatePath("/staff");
     return { ok: `Called ${t.number}` };
@@ -106,6 +169,7 @@ export async function callNextAction(branchId: string, counterId: string, servic
 export async function staffTicketAction(ticketId: string, action: TicketAction): Promise<FormState> {
   try {
     await guard("staff");
+    await assertTicket(ticketId);
     await store.ticketAction(ticketId, action, { staff: true });
     revalidatePath("/staff");
     return {};
@@ -117,6 +181,7 @@ export async function staffTicketAction(ticketId: string, action: TicketAction):
 export async function walkInAction(serviceId: string, _p: FormState, form: FormData): Promise<FormState> {
   try {
     await guard("staff");
+    await assertService(serviceId);
     const name = str(form, "name");
     const t = await store.joinQueue(serviceId, "walk_in", undefined, name);
     revalidatePath("/staff");
@@ -151,6 +216,8 @@ function branchInput(f: FormData): store.BranchInput {
 export async function saveBranchAction(orgId: string, branchId: string | null, _p: FormState, form: FormData): Promise<FormState> {
   try {
     await guard("org");
+    await assertOrg(orgId);
+    if (branchId) await assertBranch(branchId);
     const i = branchInput(form);
     if (Number.isNaN(i.lat) || Number.isNaN(i.lng)) throw new QueueError("invalid_input");
     if (branchId) {
@@ -172,6 +239,7 @@ export async function saveBranchAction(orgId: string, branchId: string | null, _
 export async function addServiceAction(branchId: string, _p: FormState, form: FormData): Promise<FormState> {
   try {
     await guard("org");
+    await assertBranch(branchId);
     await store.addService(branchId, str(form, "name"), str(form, "prefix"), Number(form.get("avg")));
     revalidatePath(`/org/branches/${branchId}`);
     return { ok: "Service added." };
@@ -182,6 +250,7 @@ export async function addServiceAction(branchId: string, _p: FormState, form: Fo
 
 export async function toggleServiceAction(branchId: string, serviceId: string, active: boolean) {
   await requireRole("org", `/org/branches/${branchId}`);
+  await assertBranch(branchId);
   await store.setServiceActive(serviceId, active);
   revalidatePath(`/org/branches/${branchId}`);
 }
@@ -189,6 +258,7 @@ export async function toggleServiceAction(branchId: string, serviceId: string, a
 export async function addCounterAction(branchId: string, _p: FormState, form: FormData): Promise<FormState> {
   try {
     await guard("org");
+    await assertBranch(branchId);
     await store.addCounter(branchId, str(form, "name"));
     revalidatePath(`/org/branches/${branchId}`);
     return { ok: "Counter added." };

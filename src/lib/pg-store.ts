@@ -9,6 +9,7 @@ import {
 } from "./types";
 import { buildSeed, computeAnalytics, validBranch, type BranchInput, type SearchInput, type Ticket } from "./demo-store";
 import { SCHEMA } from "./schema";
+import { hashPassword } from "./passwords";
 
 type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: any[]; rowCount: number | null }> };
 
@@ -30,6 +31,8 @@ function ensure(): Promise<void> {
   }));
 }
 
+export { pool as _pool, ensure as _ensure };
+
 async function init() {
   const c = await pool().connect();
   try {
@@ -38,6 +41,11 @@ async function init() {
     await c.query(SCHEMA);
     const { rows } = await c.query("select count(*)::int n from organisations");
     if (!rows[0].n) await seedInto(c);
+    // First-run super admin, from private environment variables. Forced to change the password on first sign-in.
+    const email = process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase();
+    const pw = process.env.SUPER_ADMIN_PASSWORD;
+    if (email && pw && !(await c.query("select 1 from users where role='admin' limit 1")).rowCount)
+      await c.query("insert into users(id,email,name,role,password_hash,must_change) values($1,$2,'Super admin','admin',$3,true) on conflict do nothing", [crypto.randomUUID(), email, hashPassword(pw)]);
     await c.query("commit");
   } catch (e) {
     await c.query("rollback").catch(() => {});
@@ -363,7 +371,7 @@ export async function staffBoard(branchId: string): Promise<StaffBoard | null> {
 
 export async function listBranchesForStaff() {
   return db(async (c) =>
-    (await c.query("select b.id, o.name || ' — ' || b.name as name from branches b join organisations o on o.id=b.org_id order by o.name, b.name")).rows as { id: string; name: string }[]);
+    (await c.query("select b.id, b.org_id, o.name || ' — ' || b.name as name from branches b join organisations o on o.id=b.org_id order by o.name, b.name")).rows as { id: string; org_id: string; name: string }[]);
 }
 
 export async function registerOrganisation(input: { name: string; industry: Industry; city: string; state: string; street: string }) {

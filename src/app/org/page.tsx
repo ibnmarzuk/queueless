@@ -3,7 +3,7 @@ import Link from "next/link";
 import { IconBuilding, IconPin } from "@/components/icons";
 import { Bars, Card, Page, PageHeader, Stat, btnGhost, btnPrimary } from "@/components/ui";
 import { analytics, getOrganisation, listOrgBranches, listOrganisations } from "@/lib/store";
-import { requireRole } from "@/lib/session";
+import { currentUser, requireRole } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Organisation dashboard" };
 export const dynamic = "force-dynamic";
@@ -14,8 +14,10 @@ const STATUS: Record<string, string> = { approved: "bg-emerald-100 text-emerald-
 export default async function OrgDashboard({ searchParams }: { searchParams: Promise<{ org?: string; days?: string }> }) {
   await requireRole("org", "/org");
   const sp = await searchParams;
+  const me = await currentUser();
   const orgs = await listOrganisations();
-  const org = await getOrganisation(sp.org ?? "") ?? await getOrganisation("org-adeyemi") ?? orgs[0];
+  // Real accounts: an organisation admin sees only their own organisation (the switcher is for the super admin).
+  const org = me && me.role === "org" ? (await getOrganisation(me.orgId ?? ""))! : await getOrganisation(sp.org ?? "") ?? await getOrganisation("org-adeyemi") ?? orgs[0];
   const days = [7, 14, 30].includes(Number(sp.days)) ? Number(sp.days) : 7;
   const a = await analytics({ orgId: org.id }, days);
   const branches = await listOrgBranches(org.id);
@@ -76,7 +78,10 @@ export default async function OrgDashboard({ searchParams }: { searchParams: Pro
       <section aria-labelledby="br" className="mt-8">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
           <h2 id="br" className="font-display text-2xl font-bold text-ink">Branches</h2>
-          <Link href={`/org/branches/new?org=${org.id}`} className={btnPrimary}>Add branch</Link>
+          <div className="flex gap-2">
+            {me && <Link href="/team" className={btnGhost}>Team &amp; logins</Link>}
+            <Link href={`/org/branches/new?org=${org.id}`} className={btnPrimary}>Add branch</Link>
+          </div>
         </div>
         <ul className="grid gap-3 md:grid-cols-2">
           {branches.map((b) => (

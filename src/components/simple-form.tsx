@@ -3,14 +3,44 @@ import { useActionState } from "react";
 import type { FormState } from "@/app/actions";
 import { btnPrimary, inputCls, labelCls } from "./ui";
 
-export function SignInForm({ action, next }: { action: (p: FormState, f: FormData) => Promise<FormState>; next?: string }) {
+export function SignInForm({ action, next, live = false }: { action: (p: FormState, f: FormData) => Promise<FormState>; next?: string; live?: boolean }) {
   const [s, a, p] = useActionState(action, {} as FormState);
   return (
     <form action={a} className="space-y-3">
       <input type="hidden" name="next" value={next ?? ""} />
-      <label htmlFor="code" className={labelCls}>Access code</label>
-      <input id="code" name="code" type="password" required autoComplete="current-password" className={inputCls} />
+      {live ? (
+        <>
+          <label htmlFor="email" className={labelCls}>Email</label>
+          <input id="email" name="email" type="email" required autoComplete="username" defaultValue={s.values?.email as string | undefined} className={inputCls} />
+          <label htmlFor="password" className={labelCls}>Password</label>
+          <input id="password" name="password" type="password" required autoComplete="current-password" className={inputCls} />
+        </>
+      ) : (
+        <>
+          <label htmlFor="code" className={labelCls}>Access code</label>
+          <input id="code" name="code" type="password" required autoComplete="current-password" className={inputCls} />
+        </>
+      )}
       <button className={`${btnPrimary} w-full`} disabled={p}>Sign in</button>
+      {s.error && <p role="alert" className="text-sm font-medium text-red-700">{s.error}</p>}
+    </form>
+  );
+}
+
+export function ChangePasswordForm({ action }: { action: (p: FormState, f: FormData) => Promise<FormState> }) {
+  const [s, a, p] = useActionState(action, {} as FormState);
+  const f = (id: string, label: string, ac: string) => (
+    <div>
+      <label htmlFor={id} className={labelCls}>{label}</label>
+      <input id={id} name={id} type="password" required minLength={id === "current" ? undefined : 10} autoComplete={ac} className={inputCls} />
+    </div>
+  );
+  return (
+    <form action={a} className="space-y-3">
+      {f("current", "Current (temporary) password", "current-password")}
+      {f("next", "New password (at least 10 characters)", "new-password")}
+      {f("confirm", "Repeat new password", "new-password")}
+      <button className={`${btnPrimary} w-full`} disabled={p}>Save and continue</button>
       {s.error && <p role="alert" className="text-sm font-medium text-red-700">{s.error}</p>}
     </form>
   );
