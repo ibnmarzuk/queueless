@@ -59,4 +59,9 @@ create table if not exists users (
   failed int not null default 0, locked_until timestamptz, created_at timestamptz not null default now()
 );
 create unique index if not exists users_email on users(lower(email));
+create table if not exists push_subscriptions (
+  endpoint text primary key, customer_id text not null, p256dh text not null, auth text not null,
+  created_at timestamptz not null default now()
+);
+create index if not exists push_customer on push_subscriptions(customer_id);
 `;

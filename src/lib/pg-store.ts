@@ -10,6 +10,9 @@ import {
 import { buildSeed, computeAnalytics, validBranch, type BranchInput, type SearchInput, type Ticket } from "./demo-store";
 import { SCHEMA } from "./schema";
 import { hashPassword } from "./passwords";
+import { AsyncLocalStorage } from "node:async_hooks";
+import { after } from "next/server";
+import { deliver, type PushMessage } from "./push";
 
 type Db = { query: (text: string, params?: unknown[]) => Promise<{ rows: any[]; rowCount: number | null }> };
 
@@ -97,13 +100,38 @@ async function db<T>(fn: (c: Db) => Promise<T>): Promise<T> {
   await ensure();
   return fn(pool());
 }
+// Notifications raised inside a transaction are pushed only after it commits (and never if it rolls back).
+type Pending = { customerId: string; ticketId: string; kind: string; text: string };
+const pendingPush = new AsyncLocalStorage<Pending[]>();
+const PUSH_TITLE: Record<string, string> = { next: "You are next", called: "It is your turn", served: "All done" };
+
+async function sendPush(items: Pending[]) {
+  try {
+    for (const it of items) {
+      const title = PUSH_TITLE[it.kind];
+      if (!title) continue; // joining and cancelling are the customer's own actions
+      const subs = (await pool().query("select endpoint, p256dh, auth from push_subscriptions where customer_id=$1", [it.customerId])).rows;
+      if (!subs.length) continue;
+      const msg: PushMessage = { title, body: it.text, url: `/ticket/${it.ticketId}`, tag: `ticket-${it.ticketId}` };
+      const gone = await deliver(subs, msg);
+      if (gone.length) await pool().query("delete from push_subscriptions where endpoint = any($1)", [gone]);
+    }
+  } catch { /* a failed push must never break the queue */ }
+}
+function schedulePush(items: Pending[]) {
+  if (!items.length) return;
+  try { after(() => sendPush(items)); } catch { void sendPush(items); }
+}
+
 async function tx<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
   await ensure();
   const c = await pool().connect();
+  const queue: Pending[] = [];
   try {
     await c.query("begin");
-    const r = await fn(c);
+    const r = await pendingPush.run(queue, () => fn(c));
     await c.query("commit");
+    schedulePush(queue);
     return r;
   } catch (e) {
     await c.query("rollback").catch(() => {});
@@ -111,6 +139,15 @@ async function tx<T>(fn: (c: PoolClient) => Promise<T>): Promise<T> {
   } finally {
     c.release();
   }
+}
+
+export async function savePushSubscription(customerId: string, s: { endpoint: string; p256dh: string; auth: string }) {
+  await db((c) => c.query(
+    "insert into push_subscriptions(endpoint,customer_id,p256dh,auth) values($1,$2,$3,$4) on conflict (endpoint) do update set customer_id=$2, p256dh=$3, auth=$4",
+    [s.endpoint, customerId, s.p256dh, s.auth]));
+}
+export async function removePushSubscription(customerId: string, endpoint: string) {
+  await db((c) => c.query("delete from push_subscriptions where endpoint=$1 and customer_id=$2", [endpoint, customerId]));
 }
 
 const toT = (r: any): Ticket => ({
@@ -135,8 +172,10 @@ async function log(c: Db, ticketId: string, event: string) {
   await c.query("insert into events(ticket_id,event) values($1,$2)", [ticketId, event]);
 }
 async function notify(c: Db, t: Ticket, kind: Notification["kind"], text: string) {
-  if (t.customerId && !t.sample)
+  if (t.customerId && !t.sample) {
     await c.query("insert into notifications(id,customer_id,ticket_id,kind,text) values($1,$2,$3,$4,$5)", [uid(), t.customerId, t.id, kind, text]);
+    pendingPush.getStore()?.push({ customerId: t.customerId, ticketId: t.id, kind, text });
+  }
 }
 async function audit(c: Db, text: string) {
   await c.query("insert into audit(text) values($1)", [text]);
