@@ -7,7 +7,8 @@ export const dynamic = "force-dynamic";
 export async function GET() {
   try {
     const orgs = await listOrganisations();
-    return NextResponse.json({ ok: true, storage: storageMode(), organisations: orgs.length });
+    const accounts = process.env.DATABASE_URL ? await (await import("@/lib/pg-auth")).adminStatus() : undefined;
+    return NextResponse.json({ ok: true, storage: storageMode(), organisations: orgs.length, accounts });
   } catch {
     return NextResponse.json({ ok: false, storage: storageMode() }, { status: 503 });
   }

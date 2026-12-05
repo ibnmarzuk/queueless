@@ -41,11 +41,20 @@ async function init() {
     await c.query(SCHEMA);
     const { rows } = await c.query("select count(*)::int n from organisations");
     if (!rows[0].n) await seedInto(c);
-    // First-run super admin, from private environment variables. Forced to change the password on first sign-in.
+    // Super admin, from private environment variables. Until that person has chosen their own password
+    // (must_change still true) the environment values are re-applied on every start, which also clears a lockout.
+    // After the first real sign-in the database owns the password and these variables are ignored.
     const email = process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase();
     const pw = process.env.SUPER_ADMIN_PASSWORD;
-    if (email && pw && !(await c.query("select 1 from users where role='admin' limit 1")).rowCount)
-      await c.query("insert into users(id,email,name,role,password_hash,must_change) values($1,$2,'Super admin','admin',$3,true) on conflict do nothing", [crypto.randomUUID(), email, hashPassword(pw)]);
+    if (email && pw) {
+      const ex = (await c.query("select id, role, must_change from users where lower(email)=$1", [email])).rows[0];
+      if (ex) {
+        if (ex.role === "admin" && ex.must_change)
+          await c.query("update users set password_hash=$2, active=true, failed=0, locked_until=null where id=$1", [ex.id, hashPassword(pw)]);
+      } else if (!(await c.query("select 1 from users where role='admin' limit 1")).rowCount) {
+        await c.query("insert into users(id,email,name,role,password_hash,must_change) values($1,$2,'Super admin','admin',$3,true)", [crypto.randomUUID(), email, hashPassword(pw)]);
+      }
+    }
     await c.query("commit");
   } catch (e) {
     await c.query("rollback").catch(() => {});
