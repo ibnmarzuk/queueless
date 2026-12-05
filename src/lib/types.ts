@@ -22,6 +22,7 @@ export interface BranchResult {
   state: string;
   lga: string | null;
   postcode: string | null;
+  postcode_match?: "exact" | "area" | "town" | null;
   distance_km: number | null;
   waiting: number;
   est_wait_minutes: number;

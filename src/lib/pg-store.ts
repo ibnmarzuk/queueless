@@ -7,7 +7,8 @@ import {
   Analytics, BranchAdmin, BranchDetail, BranchResult, Industry, Notification, OrgStatus, OrgSummary, Plan,
   QueueError, StaffBoard, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
 } from "./types";
-import { buildSeed, computeAnalytics, validBranch, type BranchInput, type SearchInput, type Ticket } from "./demo-store";
+import { postcodeMatch } from "./postcode";
+import { buildSeed, byRelevance, computeAnalytics, validBranch, type BranchInput, type SearchInput, type Ticket } from "./demo-store";
 import { SCHEMA } from "./schema";
 import { hashPassword } from "./passwords";
 import { AsyncLocalStorage } from "node:async_hooks";
@@ -214,7 +215,8 @@ export async function searchBranches(i: SearchInput): Promise<BranchResult[]> {
     const out: BranchResult[] = [];
     for (const b of bs.rows) {
       if (!eq(b.state, i.state) || !eq(b.city, i.city) || !eq(b.lga, i.lga)) continue;
-      if (i.postcode && b.postcode !== i.postcode) continue;
+      const pm = i.postcode ? postcodeMatch(i.postcode, b.postcode ?? null) : null;
+      if (i.postcode && !pm) continue;
       if (i.industry && b.industry !== i.industry) continue;
       if (q && ![b.name, b.oname, b.neighbourhood, b.street].some((x) => x?.toLowerCase().includes(q))) continue;
       let d: number | null = null;
@@ -227,12 +229,12 @@ export async function searchBranches(i: SearchInput): Promise<BranchResult[]> {
       const counters = Math.max(ctrMap.get(b.id) ?? 0, 1);
       out.push({
         branch_id: b.id, branch_name: b.name, organisation_name: b.oname, industry: b.industry,
-        street_address: b.street, city: b.city, state: b.state, lga: b.lga ?? null, postcode: b.postcode ?? null,
+        street_address: b.street, city: b.city, state: b.state, lga: b.lga ?? null, postcode: b.postcode ?? null, postcode_match: pm,
         distance_km: d, waiting, est_wait_minutes: Math.ceil((waiting * avg) / counters),
         is_open: hm >= b.open_at && hm <= b.close_at && (b.days as number[]).includes(dow),
       });
     }
-    return out.sort((x, y) => (x.distance_km ?? 1e9) - (y.distance_km ?? 1e9) || x.branch_name.localeCompare(y.branch_name));
+    return out.sort(byRelevance);
   });
 }
 
