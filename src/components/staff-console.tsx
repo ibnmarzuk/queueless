@@ -45,7 +45,7 @@ export function StaffConsole({ board, branchId }: { board: StaffBoard; branchId:
         </div>
         <ul className="grid gap-3 sm:grid-cols-2">
           {board.counters.map((c) => (
-            <li key={c.id} className="rounded-2xl border border-slate-200 bg-white p-4 shadow-sm">
+            <li key={c.id} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
               <h3 className="font-semibold text-slate-900">{c.name}</h3>
               {c.active ? (
                 <div className="mt-2 space-y-3">
@@ -94,7 +94,7 @@ export function StaffConsole({ board, branchId }: { board: StaffBoard; branchId:
           <ul className="mt-3 space-y-2">
             {board.tickets.map((t) => (
               <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-white p-3">
-                <span className="font-semibold text-slate-900">{t.ticket_number} <span className="font-normal text-slate-700">· {t.name}{t.source === "walk_in" ? " (walk-in)" : ""}</span></span>
+                <span className="font-semibold text-slate-900">{t.ticket_number} <span className="font-normal text-slate-700">· {t.name}{t.source === "walk_in" ? " (walk-in)" : ""}</span>{t.checked_in && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-900">Arrived</span>}</span>
                 <span className="flex items-center gap-2">
                   <StatusBadge status={t.status} />
                   {(t.status === "skipped" || t.status === "no_show") && <button className={btnGhost} disabled={pending} onClick={() => act(t.id, "recall")}>Recall</button>}

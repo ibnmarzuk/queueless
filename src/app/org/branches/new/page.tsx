@@ -1,0 +1,20 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { BranchForm } from "@/components/org-forms";
+import { Card, Page, PageHeader } from "@/components/ui";
+import { getOrganisation } from "@/lib/demo-store";
+import { requireRole } from "@/lib/session";
+
+export const metadata: Metadata = { title: "Add branch" };
+
+export default async function NewBranch({ searchParams }: { searchParams: Promise<{ org?: string }> }) {
+  await requireRole("org", "/org");
+  const org = getOrganisation((await searchParams).org ?? "org-adeyemi");
+  return (
+    <Page narrow>
+      <Link href="/org" className="text-sm font-medium text-teal-800 underline">← Dashboard</Link>
+      <div className="mt-3"><PageHeader title="Add a branch" sub={org?.name} /></div>
+      <Card>{org ? <BranchForm orgId={org.id} /> : <p>Organisation not found.</p>}</Card>
+    </Page>
+  );
+}

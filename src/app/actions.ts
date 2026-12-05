@@ -3,14 +3,31 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { callNext, joinQueue, registerOrganisation, ticketAction } from "@/lib/demo-store";
-import { checkStaffCode, getCustomerId, isStaff, staffToken } from "@/lib/session";
-import { errorText, Industry, INDUSTRIES, TicketAction, TicketSource } from "@/lib/types";
+import * as store from "@/lib/demo-store";
+import { getCustomerId, hasRole, requireRole, roleCookie, roleFromCode } from "@/lib/session";
+import { errorText, Industry, INDUSTRIES, OrgStatus, Plan, QueueError, TicketAction, TicketSource } from "@/lib/types";
 
-export interface FormState { error?: string; ok?: string }
+export interface FormState { error?: string; ok?: string; values?: Record<string, string | string[]> }
+
+// React clears uncontrolled fields after a form action; return what was typed so errors do not wipe the form.
+function snapshot(f: FormData): Record<string, string | string[]> {
+  const out: Record<string, string | string[]> = {};
+  for (const k of new Set(f.keys())) {
+    const all = f.getAll(k).filter((v): v is string => typeof v === "string");
+    out[k] = k === "days" ? all : (all[0] ?? "");
+  }
+  return out;
+}
 
 const oneYear = 60 * 60 * 24 * 365;
+const str = (f: FormData, k: string) => String(f.get(k) ?? "").trim();
+const num = (f: FormData, k: string) => (str(f, k) === "" ? undefined : Number(str(f, k)));
 
+async function guard(min: "staff" | "org" | "admin") {
+  if (!(await hasRole(min))) throw new QueueError("not_authorised");
+}
+
+// ───────── customers ─────────
 export async function joinAction(serviceId: string, source: TicketSource): Promise<FormState> {
   const jar = await cookies();
   let cid = await getCustomerId();
@@ -20,7 +37,7 @@ export async function joinAction(serviceId: string, source: TicketSource): Promi
   }
   let id: string;
   try {
-    id = joinQueue(serviceId, source === "walk_in" ? "remote" : source, cid).id;
+    id = store.joinQueue(serviceId, source === "walk_in" ? "remote" : source, cid).id;
   } catch (e) {
     return { error: errorText(e) };
   }
@@ -29,30 +46,56 @@ export async function joinAction(serviceId: string, source: TicketSource): Promi
 
 export async function cancelAction(ticketId: string) {
   try {
-    ticketAction(ticketId, "cancel", { customerId: await getCustomerId() });
-  } catch { /* ticket view shows the real state */ }
+    store.ticketAction(ticketId, "cancel", { customerId: await getCustomerId() });
+  } catch { /* the ticket view shows the real state */ }
   revalidatePath(`/ticket/${ticketId}`);
 }
 
-export async function staffLoginAction(_p: FormState, form: FormData): Promise<FormState> {
-  if (!checkStaffCode(String(form.get("code") ?? ""))) return { error: "That code is not correct." };
-  (await cookies()).set("ql_staff", staffToken(), { httpOnly: true, sameSite: "lax", maxAge: 60 * 60 * 12, path: "/" });
-  redirect("/staff");
+export async function checkInAction(ticketId: string): Promise<FormState> {
+  try {
+    store.checkIn(ticketId, await getCustomerId());
+    revalidatePath("/staff");
+    return { ok: "Thanks. The branch knows you have arrived." };
+  } catch (e) {
+    return { error: errorText(e) };
+  }
 }
 
-export async function staffLogoutAction() {
-  (await cookies()).delete("ql_staff");
-  redirect("/staff");
+export async function feedbackAction(ticketId: string, _p: FormState, form: FormData): Promise<FormState> {
+  try {
+    store.submitFeedback(ticketId, await getCustomerId(), Number(form.get("rating")), String(form.get("comment") ?? ""));
+    return { ok: "Thank you for your feedback." };
+  } catch (e) {
+    return { error: errorText(e) };
+  }
 }
 
-async function guard() {
-  if (!(await isStaff())) throw new Error("not_authorised");
+export async function markReadAction() {
+  const cid = await getCustomerId();
+  if (cid) store.markNotificationsRead(cid);
+  revalidatePath("/notifications");
 }
 
+// ───────── sign in ─────────
+export async function signInAction(_p: FormState, form: FormData): Promise<FormState> {
+  const role = roleFromCode(str(form, "code"));
+  if (!role) return { error: "That access code is not correct." };
+  (await cookies()).set("ql_role", roleCookie(role), { httpOnly: true, sameSite: "lax", maxAge: 60 * 60 * 12, path: "/" });
+  const next = str(form, "next");
+  const home = role === "admin" ? "/admin" : role === "org" ? "/org" : "/staff";
+  redirect(next.startsWith("/") && !next.startsWith("//") ? next : home);
+}
+
+export async function signOutAction() {
+  (await cookies()).delete("ql_role");
+  redirect("/");
+}
+
+// ───────── staff ─────────
 export async function callNextAction(branchId: string, counterId: string, serviceId: string): Promise<FormState> {
   try {
-    await guard();
-    const t = callNext(branchId, counterId, serviceId);
+    await guard("staff");
+    const t = store.callNext(branchId, counterId, serviceId);
     revalidatePath("/staff");
     return { ok: `Called ${t.number}` };
   } catch (e) {
@@ -62,8 +105,8 @@ export async function callNextAction(branchId: string, counterId: string, servic
 
 export async function staffTicketAction(ticketId: string, action: TicketAction): Promise<FormState> {
   try {
-    await guard();
-    ticketAction(ticketId, action, { staff: true });
+    await guard("staff");
+    store.ticketAction(ticketId, action, { staff: true });
     revalidatePath("/staff");
     return {};
   } catch (e) {
@@ -73,24 +116,95 @@ export async function staffTicketAction(ticketId: string, action: TicketAction):
 
 export async function walkInAction(serviceId: string, _p: FormState, form: FormData): Promise<FormState> {
   try {
-    await guard();
-    const name = String(form.get("name") ?? "");
-    const t = joinQueue(serviceId, "walk_in", undefined, name);
+    await guard("staff");
+    const name = str(form, "name");
+    const t = store.joinQueue(serviceId, "walk_in", undefined, name);
     revalidatePath("/staff");
-    return { ok: `Registered ${name.trim()} as ${t.number}` };
+    return { ok: `Registered ${name} as ${t.number}` };
   } catch (e) {
     return { error: errorText(e) };
   }
 }
 
+// ───────── organisations ─────────
 export async function registerBusinessAction(_p: FormState, form: FormData): Promise<FormState> {
-  const name = String(form.get("name") ?? "").trim();
-  const industry = String(form.get("industry") ?? "") as Industry;
-  const city = String(form.get("city") ?? "").trim();
-  const state = String(form.get("state") ?? "").trim();
-  const street = String(form.get("street") ?? "").trim();
-  if (!name || !city || !state || !street) return { error: "Please fill in every field." };
-  if (!INDUSTRIES.some((i) => i.value === industry)) return { error: "Choose an industry." };
-  registerOrganisation({ name, industry, city, state, street });
+  const name = str(form, "name");
+  const industry = str(form, "industry") as Industry;
+  const city = str(form, "city");
+  const state = str(form, "state");
+  const street = str(form, "street");
+  if (!name || !city || !state || !street) return { error: "Please fill in every field.", values: snapshot(form) };
+  if (!INDUSTRIES.some((i) => i.value === industry)) return { error: "Choose an industry.", values: snapshot(form) };
+  store.registerOrganisation({ name, industry, city, state, street });
   return { ok: "Thanks. Your organisation is pending review. We will contact you before it appears in the directory." };
+}
+
+function branchInput(f: FormData): store.BranchInput {
+  return {
+    name: str(f, "name"), state: str(f, "state"), city: str(f, "city"), lga: str(f, "lga") || undefined,
+    neighbourhood: str(f, "neighbourhood") || undefined, street: str(f, "street"), postcode: str(f, "postcode") || undefined,
+    lat: num(f, "lat"), lng: num(f, "lng"), open: str(f, "open"), close: str(f, "close"),
+    days: f.getAll("days").map(Number).filter((d) => d >= 1 && d <= 7),
+  };
+}
+
+export async function saveBranchAction(orgId: string, branchId: string | null, _p: FormState, form: FormData): Promise<FormState> {
+  try {
+    await guard("org");
+    const i = branchInput(form);
+    if (Number.isNaN(i.lat) || Number.isNaN(i.lng)) throw new QueueError("invalid_input");
+    if (branchId) {
+      store.updateBranch(branchId, i);
+      revalidatePath(`/org/branches/${branchId}`);
+      revalidatePath("/org");
+      return { ok: "Branch saved." };
+    }
+    const id = store.addBranch(orgId, i);
+    revalidatePath("/org");
+    redirect(`/org/branches/${id}`);
+  } catch (e) {
+    if (e instanceof Error && e.message === "NEXT_REDIRECT") throw e;
+    if ((e as { digest?: string }).digest?.startsWith("NEXT_REDIRECT")) throw e;
+    return { error: errorText(e), values: snapshot(form) };
+  }
+}
+
+export async function addServiceAction(branchId: string, _p: FormState, form: FormData): Promise<FormState> {
+  try {
+    await guard("org");
+    store.addService(branchId, str(form, "name"), str(form, "prefix"), Number(form.get("avg")));
+    revalidatePath(`/org/branches/${branchId}`);
+    return { ok: "Service added." };
+  } catch (e) {
+    return { error: errorText(e), values: snapshot(form) };
+  }
+}
+
+export async function toggleServiceAction(branchId: string, serviceId: string, active: boolean) {
+  await requireRole("org", `/org/branches/${branchId}`);
+  store.setServiceActive(serviceId, active);
+  revalidatePath(`/org/branches/${branchId}`);
+}
+
+export async function addCounterAction(branchId: string, _p: FormState, form: FormData): Promise<FormState> {
+  try {
+    await guard("org");
+    store.addCounter(branchId, str(form, "name"));
+    revalidatePath(`/org/branches/${branchId}`);
+    return { ok: "Counter added." };
+  } catch (e) {
+    return { error: errorText(e) };
+  }
+}
+
+// ───────── platform admin ─────────
+export async function setOrgStatusAction(orgId: string, status: OrgStatus) {
+  await requireRole("admin", "/admin");
+  store.setOrgStatus(orgId, status);
+  revalidatePath("/admin");
+}
+export async function setOrgPlanAction(orgId: string, plan: Plan) {
+  await requireRole("admin", "/admin");
+  store.setOrgPlan(orgId, plan);
+  revalidatePath("/admin");
 }
