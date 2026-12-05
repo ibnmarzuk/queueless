@@ -6,21 +6,23 @@ Customers find a branch, join a queue remotely (or by scanning a branch QR code)
 
 ## Status
 
-**Walking-skeleton MVP.** The core loop works end to end and is tested:
+Working MVP against the PRD, running on an **in-memory demo backend** (`src/lib/demo-store.ts`) that mirrors the SQL in `supabase/migrations`. Data resets when the server restarts, and on Vercel it can differ between serverless instances. Going live means swapping the demo store for Supabase.
 
-| Area | State |
+| PRD module | State |
 |---|---|
-| Discovery: name, LGA, industry, postcode, optional GPS | Built |
-| Join remotely / by QR (`/join/<serviceId>`) / assisted walk-in | Built |
-| Live ticket with position, people ahead, estimated wait, QR, cancel | Built (polls every 4 s) |
-| Staff console: call next, serve, complete, skip, no-show, recall, walk-in | Built |
-| Business registration (pending review, hidden until approved) | Built |
-| Postgres schema, atomic queue functions, row level security | Built and tested (`supabase/migrations`) |
-| Supabase Auth, Realtime, real staff accounts | **Not wired yet** |
-| SMS / WhatsApp / email notifications, subscriptions, payments | Not started |
-| Analytics beyond today's basic stats, super-admin dashboard | Not started |
-
-The app currently runs on an **in-memory demo store** (`src/lib/demo-store.ts`) that mirrors the SQL functions, so it works with no backend. Data resets when the server restarts. Staff sign in with a shared demo code (`STAFF_DEMO_CODE`, default `queueless-demo`). Both are placeholders for Supabase.
+| Customer: discovery by name, LGA, industry, postcode, optional GPS | Built |
+| Customer: join remotely, by QR (`/join/<serviceId>`), or assisted walk-in | Built |
+| Customer: live ticket (position, ahead, estimated wait, QR), check-in on arrival, cancel, feedback | Built |
+| Customer: in-app notifications, history | Built (SMS / WhatsApp / email shown as "coming soon") |
+| Staff console: call next, serve, complete, skip, no-show, recall, walk-ins, arrival badge | Built |
+| Organisation dashboard: analytics (wait, service time, completion, no-show, ratings, busiest hours), branches, services, counters, hours, printable QR posters | Built |
+| Platform admin: review/approve/suspend organisations, plans, activity log | Built |
+| Role-based access (staff < organisation < admin) | Built. Real accounts when a database is connected (demo codes otherwise) |
+| Postgres schema, atomic queue functions, row level security, audit log | Built and tested (`0001_core.sql`, `0002_modules.sql`) |
+| Supabase Auth and Realtime, individual staff accounts, staff-to-counter assignment | **Not wired yet** |
+| SMS / WhatsApp / email delivery, subscriptions and payments | Not started |
+| Appointment-based and configurable priority queues, remote-joining rules | Not started |
+| University clearance workflow, support requests, map display, PostGIS | Not started |
 
 ## Run it
 
@@ -29,18 +31,40 @@ npm install
 npm run dev          # http://localhost:3000
 ```
 
-Staff console: `/staff` (code `queueless-demo`).
+### Accounts (when `DATABASE_URL` is set)
+
+Real email + password accounts. The shared demo codes are **switched off** in this mode.
+
+- The first super admin comes from two private environment variables, read once on first start: `SUPER_ADMIN_EMAIL` and `SUPER_ADMIN_PASSWORD`. They must change that password at first sign-in.
+- The super admin creates organisation admins and staff at `/team`. Organisation admins create staff for their own organisation. Each new account gets a one-time temporary password shown once, and the person must replace it at first sign-in.
+- Staff see only their own branch. Organisation admins see only their own organisation. Disabling an account signs that person out immediately. Five wrong passwords lock an account for 15 minutes.
+- Passwords are stored as salted scrypt hashes. Sessions are signed cookies (`AUTH_SECRET` optional; derived from the database URL if unset).
+- Test: start the server with a Postgres `DATABASE_URL` and the two `SUPER_ADMIN_*` variables, then `node e2e/auth.mjs` with the same two variables.
+
+### Demo mode (no database)
+
+Demo access codes (set with env vars to change them), entered at `/signin`:
+
+| Role | Env var | Default |
+|---|---|---|
+| Staff console `/staff` | `STAFF_DEMO_CODE` | `queueless-demo` |
+| Organisation dashboard `/org` | `ORG_DEMO_CODE` | `queueless-org` |
+| Platform admin `/admin` | `ADMIN_DEMO_CODE` | `queueless-admin` |
+
+Demo branches are open 24 hours so the demo works at any time of day. Branches created by organisations keep their real hours. Analytics include seeded sample history for the last 7 days, labelled as such.
 
 ## Test it
 
 ```bash
-npm run build && npx next start -p 3100     # fresh server: the demo store keeps state in memory
-BASE=http://localhost:3100 npm run test:e2e # needs Playwright + Chromium available
+npm run build && npx next start -p 3100     # fresh server: demo state lives in memory
+BASE=http://localhost:3100 npm run test:e2e # needs Playwright + Chromium
 ```
 
-`e2e/smoke.mjs` covers join, duplicate prevention, ticket privacy, staff login, walk-in, call-next ordering, cancel, QR join, business review, and no horizontal scroll at 360, 768 and 1280 px.
+`e2e/smoke.mjs` runs the full product in a real browser: discovery, joining, duplicate prevention, ticket privacy, notifications, check-in, staff login and call-next ordering, feedback, role protection, organisation dashboard (create branch, validation, services, counters, QR posters), admin approval, and no horizontal scroll on nine pages at 360, 768 and 1280 px.
 
-The database was tested on Postgres 16: 50 concurrent joins produced tickets 1–50 with no gaps or duplicates; two counters calling at once never took the same ticket; non-staff cannot call, serve or register walk-ins; customers cannot read each other's tickets.
+Database tests were run on Postgres 16: 50 concurrent joins give tickets 1–50 with no gaps or duplicates; two counters calling at once never take the same ticket; with row level security enforced as a restricted role, customers see only their own tickets and notifications, cannot create tickets or promote themselves to admin, and only an admin can approve organisations (audited).
+
+Lighthouse (mobile, production build): performance 98–100, accessibility 100, best practices 100, SEO 100 on the home, search, branch, business, sign-in and notifications pages.
 
 ## Design decisions
 
@@ -52,7 +76,20 @@ The database was tested on Postgres 16: 50 concurrent joins produced tickets 1�
 
 ## Next steps
 
-1. Create a Supabase project, apply `supabase/migrations/0001_core.sql`, and replace the demo store and demo cookies with Supabase Auth + RPC calls.
+1. Create a Supabase project, apply both migrations, and replace the demo store and demo cookies with Supabase Auth + RPC calls. This also fixes persistence on Vercel.
 2. Pilot with one clinic or bank in Ilorin; collect real service times.
 3. SMS/WhatsApp "your turn is near" notifications (cost per message needs pricing).
-4. Organisation admin dashboard (branches, services, counters, staff) and super-admin review of new organisations.
+4. Appointment queues, configurable priority rules and staff-to-counter assignment.
+
+## Database: Neon Postgres
+
+When `DATABASE_URL` is set (the Vercel Neon integration sets it), the app uses Neon through `src/lib/pg-store.ts`.
+The schema (`src/lib/schema.ts`) is created and seeded automatically on first request; there is no separate migration step.
+Without `DATABASE_URL` it falls back to the in-memory demo store (`src/lib/demo-store.ts`).
+`src/lib/store.ts` is the single entry point that chooses between them.
+
+Queue safety on Postgres: per-service-per-day counter upsert, `FOR UPDATE` row locks, `FOR UPDATE SKIP LOCKED` for call-next,
+and a unique partial index for one active ticket per customer and service.
+The older `supabase/migrations` files are kept for reference only and are not used by this backend.
+
+Run the browser suite against Postgres: `DATABASE_URL=postgres://... npm run build && npx next start -p 3100`, then `BASE=http://localhost:3100 npm run test:e2e`.

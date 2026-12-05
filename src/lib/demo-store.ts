@@ -1,26 +1,29 @@
 // In-memory demo backend. Mirrors the SQL functions in supabase/migrations/0001_core.sql
 // so the whole product can be run and tested without a Supabase project.
 import {
-  BranchDetail, BranchResult, Industry, QueueError, StaffBoard, StaffTicket,
-  TicketAction, TicketSource, TicketStatus, TicketView,
+  Analytics, BranchAdmin, BranchDetail, BranchResult, Industry, Notification, OrgStatus, OrgSummary, Plan,
+  QueueError, StaffBoard, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
 } from "./types";
 
-interface Org { id: string; name: string; industry: Industry; status: "pending" | "approved" }
+interface Org { id: string; name: string; industry: Industry; status: OrgStatus; plan: Plan; createdAt: number }
 interface Branch {
   id: string; orgId: string; name: string; state: string; city: string; lga?: string;
   neighbourhood?: string; street: string; postcode?: string; lat?: number; lng?: number;
   open: string; close: string; days: number[];
 }
-interface Service { id: string; branchId: string; name: string; prefix: string; avg: number }
+export interface Service { id: string; branchId: string; name: string; prefix: string; avg: number; hidden?: boolean }
 interface Counter { id: string; branchId: string; name: string }
-interface Ticket {
+export interface Ticket {
   id: string; serviceId: string; branchId: string; customerId?: string; walkInName?: string;
   date: string; seq: number; number: string; status: TicketStatus; source: TicketSource;
-  counterId?: string; createdAt: number; servingAt?: number; finishedAt?: number;
+  counterId?: string; createdAt: number; calledAt?: number; servingAt?: number; finishedAt?: number;
+  checkedInAt?: number; rating?: number; comment?: string; sample?: boolean;
 }
-interface State {
+interface Notif { id: string; customerId: string; ticketId: string; kind: Notification["kind"]; text: string; at: number; read: boolean }
+export interface State {
   orgs: Org[]; branches: Branch[]; services: Service[]; counters: Counter[]; tickets: Ticket[];
   seqs: Map<string, number>; events: { ticketId: string; event: string; at: number }[];
+  notifs: Notif[]; audit: { at: number; text: string }[];
 }
 
 const ACTIVE: TicketStatus[] = ["waiting", "notified", "called", "serving"];
@@ -28,15 +31,15 @@ const QUEUED: TicketStatus[] = ["waiting", "notified"];
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
 const id = () => crypto.randomUUID();
 
-function seed(): State {
-  const s: State = { orgs: [], branches: [], services: [], counters: [], tickets: [], seqs: new Map(), events: [] };
+export function buildSeed(): State {
+  const s: State = { orgs: [], branches: [], services: [], counters: [], tickets: [], seqs: new Map(), events: [], notifs: [], audit: [] };
   const org = (key: string, name: string, industry: Industry) => {
-    s.orgs.push({ id: key, name, industry, status: "approved" });
+    s.orgs.push({ id: key, name, industry, status: "approved", plan: "pilot", createdAt: Date.now() - 20 * 86400000 });
   };
   const branch = (key: string, orgId: string, name: string, lga: string, hood: string, street: string,
                   lat: number, lng: number, postcode: string) => {
     s.branches.push({ id: key, orgId, name, state: "Kwara", city: "Ilorin", lga, neighbourhood: hood, street,
-      postcode, lat, lng, open: "08:00", close: "17:00", days: [1, 2, 3, 4, 5, 6] });
+      postcode, lat, lng, open: "00:00", close: "23:59", days: [1, 2, 3, 4, 5, 6, 7] }); // demo branches are always open so the demo works at any hour
   };
   const svc = (key: string, branchId: string, name: string, prefix: string, avg: number) =>
     s.services.push({ id: key, branchId, name, prefix, avg });
@@ -70,11 +73,48 @@ function seed(): State {
     ctr(`ct-${b}-1`, b, "Counter 1");
     ctr(`ct-${b}-2`, b, "Counter 2");
   });
+  seedHistory(s);
+  s.audit.push({ at: Date.now(), text: "Demo data loaded" });
   return s;
 }
 
+// Deterministic sample history for the last 7 days so analytics are not empty in the demo.
+// Marked sample: true and labelled as demo data in the UI.
+function seedHistory(s: State) {
+  let seed = 7;
+  const rnd = () => ((seed = (seed * 1664525 + 1013904223) % 4294967296) / 4294967296);
+  const now = Date.now();
+  for (let d = 1; d <= 7; d++) {
+    for (const sv of s.services) {
+      const n = 6 + Math.floor(rnd() * 18);
+      const day = new Date(now - d * 86400000);
+      const date = day.toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
+      for (let i = 1; i <= n; i++) {
+        const hour = 8 + Math.floor(rnd() * 9);
+        const created = new Date(`${date}T${String(hour).padStart(2, "0")}:${String(Math.floor(rnd() * 60)).padStart(2, "0")}:00+01:00`).getTime();
+        const r = rnd();
+        const status: TicketStatus = r < 0.84 ? "served" : r < 0.92 ? "no_show" : "cancelled";
+        const wait = (4 + Math.floor(rnd() * 22)) * 60000;
+        const dur = Math.max(2, sv.avg + Math.floor(rnd() * 7) - 3) * 60000;
+        const t: Ticket = {
+          id: id(), serviceId: sv.id, branchId: sv.branchId, customerId: `sample-${d}-${i}`, date, seq: i,
+          number: `${sv.prefix}-${String(i).padStart(3, "0")}`, status, source: rnd() < 0.2 ? "walk_in" : rnd() < 0.5 ? "qr" : "remote",
+          createdAt: created, sample: true,
+        };
+        if (status !== "cancelled") t.calledAt = created + wait;
+        if (status === "served") {
+          t.servingAt = created + wait + 30000;
+          t.finishedAt = t.servingAt + dur;
+          if (rnd() < 0.6) t.rating = 3 + Math.floor(rnd() * 3);
+        } else t.finishedAt = created + wait;
+        s.tickets.push(t);
+      }
+    }
+  }
+}
+
 const g = globalThis as unknown as { __queueless?: State };
-const S = (): State => (g.__queueless ??= seed());
+const S = (): State => (g.__queueless ??= buildSeed());
 
 const haversine = (a: number, b: number, c: number, d: number) => {
   const r = (x: number) => (x * Math.PI) / 180;
@@ -137,8 +177,8 @@ export function getBranch(branchId: string): BranchDetail | null {
   const counters = Math.max(s.counters.filter((c) => c.branchId === b.id).length, 1);
   return {
     ...base,
-    hours: `${b.open}–${b.close}`,
-    services: s.services.filter((x) => x.branchId === b.id).map((x) => {
+    hours: b.open === "00:00" && b.close === "23:59" && b.days.length === 7 ? "24 hours, every day" : `${b.open}–${b.close}`,
+    services: s.services.filter((x) => x.branchId === b.id && !x.hidden).map((x) => {
       const waiting = s.tickets.filter((t) => t.serviceId === x.id && t.date === today() && QUEUED.includes(t.status)).length;
       return { id: x.id, name: x.name, prefix: x.prefix, waiting, est_wait_minutes: Math.ceil((waiting * x.avg) / counters) };
     }),
@@ -154,6 +194,26 @@ export function getService(serviceId: string) {
 
 function log(s: State, ticketId: string, event: string) {
   s.events.push({ ticketId, event, at: Date.now() });
+}
+
+function notify(s: State, t: Ticket, kind: Notification["kind"], text: string) {
+  if (t.customerId && !t.sample) s.notifs.push({ id: id(), customerId: t.customerId, ticketId: t.id, kind, text, at: Date.now(), read: false });
+}
+
+// The first two people in each queue are told they are nearly up (status "notified").
+function promote(s: State) {
+  const keys = new Set(s.tickets.filter((t) => t.date === today() && QUEUED.includes(t.status)).map((t) => t.serviceId));
+  for (const serviceId of keys) {
+    const line = s.tickets
+      .filter((t) => t.serviceId === serviceId && t.date === today() && QUEUED.includes(t.status))
+      .sort((a, b) => a.seq - b.seq);
+    line.forEach((t, i) => {
+      if (i < 2 && t.status === "waiting") {
+        t.status = "notified";
+        notify(s, t, "next", `${t.number} — you are ${i === 0 ? "next" : "almost up"}. Please head to the branch now.`);
+      } else if (i >= 2 && t.status === "notified") t.status = "waiting";
+    });
+  }
 }
 
 export function joinQueue(serviceId: string, source: TicketSource, customerId?: string, walkInName?: string): Ticket {
@@ -179,6 +239,8 @@ export function joinQueue(serviceId: string, source: TicketSource, customerId?: 
   };
   s.tickets.push(t);
   log(s, t.id, `joined:${source}`);
+  notify(s, t, "joined", `You are in the queue as ${t.number} for ${sv.name} at ${b.name}.`);
+  promote(s);
   return t;
 }
 
@@ -202,6 +264,7 @@ export function ticketView(ticketId: string, viewer?: { customerId?: string; sta
     service_name: sv.name, branch_name: b.name, organisation_name: o.name,
     counter_name: s.counters.find((c) => c.id === t.counterId)?.name ?? null,
     created_at: new Date(t.createdAt).toISOString(),
+    checked_in: !!t.checkedInAt, rated: t.rating != null,
   };
 }
 
@@ -216,7 +279,10 @@ export function callNext(branchId: string, counterId: string, serviceId: string)
   if (!next) throw new QueueError("queue_empty");
   next.status = "called";
   next.counterId = c.id;
+  next.calledAt = Date.now();
   log(s, next.id, "called");
+  notify(s, next, "called", `${next.number} — it is your turn. Please go to ${c.name} now.`);
+  promote(s);
   return next;
 }
 
@@ -239,6 +305,9 @@ export function ticketAction(ticketId: string, action: TicketAction, actor: { cu
   if (["served", "skipped", "no_show", "cancelled"].includes(next)) t.finishedAt = Date.now();
   if (["waiting", "skipped", "no_show", "cancelled"].includes(next)) t.counterId = undefined;
   log(s, t.id, action);
+  if (next === "served") notify(s, t, "served", `Thank you. ${t.number} is complete. Tell us how it went.`);
+  if (next === "cancelled") notify(s, t, "cancelled", `${t.number} was cancelled.`);
+  promote(s);
   return t;
 }
 
@@ -255,6 +324,7 @@ export function staffBoard(branchId: string): StaffBoard | null {
     .sort((a, c) => a.seq - c.seq)
     .map((t) => ({
       id: t.id, ticket_number: t.number, status: t.status, name: t.walkInName ?? "Customer (app)", source: t.source,
+      checked_in: !!t.checkedInAt,
       counter_name: s.counters.find((c) => c.id === t.counterId)?.name ?? null, created_at: new Date(t.createdAt).toISOString(),
     }));
   return {
@@ -277,15 +347,16 @@ export function staffBoard(branchId: string): StaffBoard | null {
 }
 
 export function listBranchesForStaff() {
-  return S().branches.map((b) => ({ id: b.id, name: `${S().orgs.find((o) => o.id === b.orgId)!.name} — ${b.name}` }));
+  return S().branches.map((b) => ({ id: b.id, org_id: b.orgId, name: `${S().orgs.find((o) => o.id === b.orgId)!.name} — ${b.name}` }));
 }
 
 export function registerOrganisation(input: { name: string; industry: Industry; city: string; state: string; street: string }) {
   const s = S();
   const orgId = id();
-  s.orgs.push({ id: orgId, name: input.name, industry: input.industry, status: "pending" });
+  s.orgs.push({ id: orgId, name: input.name, industry: input.industry, status: "pending", plan: "pilot", createdAt: Date.now() });
   s.branches.push({ id: id(), orgId, name: "Main branch", state: input.state, city: input.city, street: input.street,
     open: "08:00", close: "17:00", days: [1, 2, 3, 4, 5] });
+  s.audit.push({ at: Date.now(), text: `Organisation registered: ${input.name} (pending review)` });
   return orgId;
 }
 
@@ -295,4 +366,209 @@ export function myTickets(customerId: string): TicketView[] {
     .sort((a, b) => b.createdAt - a.createdAt)
     .map((t) => ticketView(t.id, { customerId })!)
     .filter(Boolean);
+}
+
+// ───────────── customer extras: check-in, feedback, notifications ─────────────
+export function checkIn(ticketId: string, customerId?: string) {
+  const s = S();
+  const t = s.tickets.find((x) => x.id === ticketId);
+  if (!t || !customerId || t.customerId !== customerId) throw new QueueError("ticket_not_found");
+  if (!ACTIVE.includes(t.status)) throw new QueueError("not_waiting");
+  t.checkedInAt ??= Date.now();
+  log(s, t.id, "checked_in");
+}
+
+export function submitFeedback(ticketId: string, customerId: string | undefined, rating: number, comment: string) {
+  const s = S();
+  const t = s.tickets.find((x) => x.id === ticketId);
+  if (!t || !customerId || t.customerId !== customerId) throw new QueueError("ticket_not_found");
+  if (t.status !== "served" || !Number.isInteger(rating) || rating < 1 || rating > 5) throw new QueueError("invalid_input");
+  t.rating = rating;
+  t.comment = comment.trim().slice(0, 500) || undefined;
+  log(s, t.id, "feedback");
+}
+
+export function listNotifications(customerId: string): Notification[] {
+  return S().notifs
+    .filter((n) => n.customerId === customerId)
+    .sort((a, b) => b.at - a.at)
+    .slice(0, 50)
+    .map((n) => ({ id: n.id, ticket_id: n.ticketId, text: n.text, kind: n.kind, at: new Date(n.at).toISOString(), read: n.read }));
+}
+export const unreadCount = (customerId: string) => S().notifs.filter((n) => n.customerId === customerId && !n.read).length;
+export function markNotificationsRead(customerId: string) {
+  S().notifs.forEach((n) => { if (n.customerId === customerId) n.read = true; });
+}
+
+// ───────────── organisation management ─────────────
+const toOrgSummary = (s: State, o: Org): OrgSummary => ({
+  id: o.id, name: o.name, industry: o.industry, status: o.status, plan: o.plan,
+  branches: s.branches.filter((b) => b.orgId === o.id).length, created_at: new Date(o.createdAt).toISOString(),
+});
+
+export function listOrganisations(): OrgSummary[] {
+  const s = S();
+  return s.orgs.map((o) => toOrgSummary(s, o)).sort((a, b) => b.created_at.localeCompare(a.created_at));
+}
+export function getOrganisation(orgId: string) {
+  const s = S();
+  const o = s.orgs.find((x) => x.id === orgId);
+  return o ? toOrgSummary(s, o) : null;
+}
+
+export function listOrgBranches(orgId: string): BranchAdmin[] {
+  const s = S();
+  return s.branches.filter((b) => b.orgId === orgId).map((b) => branchAdmin(s, b));
+}
+export function getBranchAdmin(branchId: string): (BranchAdmin & { orgId: string }) | null {
+  const s = S();
+  const b = s.branches.find((x) => x.id === branchId);
+  return b ? { ...branchAdmin(s, b), orgId: b.orgId } : null;
+}
+function branchAdmin(s: State, b: Branch): BranchAdmin {
+  return {
+    id: b.id, name: b.name, state: b.state, city: b.city, lga: b.lga ?? null, neighbourhood: b.neighbourhood ?? null,
+    street: b.street, postcode: b.postcode ?? null, lat: b.lat ?? null, lng: b.lng ?? null, phone: null,
+    open: b.open, close: b.close, days: b.days,
+    services: s.services.filter((x) => x.branchId === b.id).map((x) => ({ id: x.id, name: x.name, prefix: x.prefix, avg: x.avg, active: !x.hidden })),
+    counters: s.counters.filter((c) => c.branchId === b.id).map((c) => ({ id: c.id, name: c.name })),
+  };
+}
+
+export interface BranchInput {
+  name: string; state: string; city: string; lga?: string; neighbourhood?: string; street: string; postcode?: string;
+  lat?: number; lng?: number; open: string; close: string; days: number[];
+}
+const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
+export function validBranch(i: BranchInput) {
+  if (!i.name.trim() || !i.state.trim() || !i.city.trim() || !i.street.trim()) throw new QueueError("invalid_input");
+  if (!HHMM.test(i.open) || !HHMM.test(i.close) || i.open >= i.close || !i.days.length) throw new QueueError("invalid_input");
+  if (i.postcode && !/^\d{6}$/.test(i.postcode)) throw new QueueError("invalid_input");
+  if ((i.lat != null) !== (i.lng != null)) throw new QueueError("invalid_input");
+  if (i.lat != null && (i.lat < -90 || i.lat > 90 || i.lng! < -180 || i.lng! > 180)) throw new QueueError("invalid_input");
+}
+export function addBranch(orgId: string, i: BranchInput) {
+  const s = S();
+  if (!s.orgs.some((o) => o.id === orgId)) throw new QueueError("not_found");
+  validBranch(i);
+  const b: Branch = { id: id(), orgId, name: i.name.trim(), state: i.state.trim(), city: i.city.trim(), lga: i.lga?.trim() || undefined,
+    neighbourhood: i.neighbourhood?.trim() || undefined, street: i.street.trim(), postcode: i.postcode || undefined, lat: i.lat, lng: i.lng,
+    open: i.open, close: i.close, days: i.days };
+  s.branches.push(b);
+  s.counters.push({ id: id(), branchId: b.id, name: "Counter 1" });
+  s.audit.push({ at: Date.now(), text: `Branch added: ${b.name}` });
+  return b.id;
+}
+export function updateBranch(branchId: string, i: BranchInput) {
+  const s = S();
+  const b = s.branches.find((x) => x.id === branchId);
+  if (!b) throw new QueueError("not_found");
+  validBranch(i);
+  Object.assign(b, { name: i.name.trim(), state: i.state.trim(), city: i.city.trim(), lga: i.lga?.trim() || undefined,
+    neighbourhood: i.neighbourhood?.trim() || undefined, street: i.street.trim(), postcode: i.postcode || undefined,
+    lat: i.lat, lng: i.lng, open: i.open, close: i.close, days: i.days });
+  s.audit.push({ at: Date.now(), text: `Branch updated: ${b.name}` });
+}
+export function addService(branchId: string, name: string, prefix: string, avg: number) {
+  const s = S();
+  if (!s.branches.some((b) => b.id === branchId)) throw new QueueError("not_found");
+  const p = prefix.trim().toUpperCase();
+  if (!name.trim() || !/^[A-Z]$/.test(p) || !Number.isInteger(avg) || avg < 1 || avg > 240) throw new QueueError("invalid_input");
+  if (s.services.some((x) => x.branchId === branchId && x.prefix === p)) throw new QueueError("invalid_input");
+  s.services.push({ id: id(), branchId, name: name.trim(), prefix: p, avg });
+}
+export function setServiceActive(serviceId: string, active: boolean) {
+  const sv = S().services.find((x) => x.id === serviceId);
+  if (!sv) throw new QueueError("not_found");
+  sv.hidden = !active;
+}
+export function addCounter(branchId: string, name: string) {
+  const s = S();
+  if (!s.branches.some((b) => b.id === branchId) || !name.trim()) throw new QueueError("invalid_input");
+  s.counters.push({ id: id(), branchId, name: name.trim() });
+}
+
+// ───────────── analytics ─────────────
+export function analytics(scope: { orgId?: string; branchId?: string }, days = 7): Analytics {
+  const s = S();
+  const branchIds = new Set(
+    s.branches.filter((b) => (scope.branchId ? b.id === scope.branchId : scope.orgId ? b.orgId === scope.orgId : true)).map((b) => b.id),
+  );
+  const cutoff = new Date(Date.now() - days * 86400000).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
+  const rows = s.tickets.filter((t) => branchIds.has(t.branchId) && t.date >= cutoff);
+  return computeAnalytics(rows, s.services.filter((sv) => branchIds.has(sv.branchId)), days);
+}
+
+export function computeAnalytics(rows: Ticket[], services: Service[], days: number): Analytics {
+  const done = rows.filter((t) => ["served", "no_show", "cancelled"].includes(t.status));
+  const served = rows.filter((t) => t.status === "served");
+  const waits = rows.filter((t) => t.calledAt).map((t) => (t.calledAt! - t.createdAt) / 60000);
+  const durs = served.filter((t) => t.servingAt && t.finishedAt).map((t) => (t.finishedAt! - t.servingAt!) / 60000);
+  const ratings = served.filter((t) => t.rating != null).map((t) => t.rating!);
+  const avg = (a: number[]) => (a.length ? Math.round((a.reduce((x, y) => x + y, 0) / a.length) * 10) / 10 : null);
+  const pct = (n: number, d: number) => (d ? Math.round((n / d) * 1000) / 10 : null);
+
+  const hours = new Map<number, number>();
+  rows.forEach((t) => {
+    const h = Number(new Date(t.createdAt).toLocaleString("en-GB", { hour: "2-digit", hour12: false, timeZone: "Africa/Lagos" }));
+    hours.set(h, (hours.get(h) ?? 0) + 1);
+  });
+  const dayMap = new Map<string, number>();
+  for (let d = days - 1; d >= 0; d--) {
+    dayMap.set(new Date(Date.now() - d * 86400000).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" }), 0);
+  }
+  rows.forEach((t) => dayMap.has(t.date) && dayMap.set(t.date, dayMap.get(t.date)! + 1));
+
+  return {
+    days,
+    totals: {
+      tickets: rows.length, served: served.length,
+      no_show: rows.filter((t) => t.status === "no_show").length,
+      cancelled: rows.filter((t) => t.status === "cancelled").length,
+      completion_rate: pct(served.length, done.length), no_show_rate: pct(rows.filter((t) => t.status === "no_show").length, done.length),
+      avg_wait_min: avg(waits), avg_service_min: avg(durs), avg_rating: avg(ratings), ratings: ratings.length,
+    },
+    by_hour: Array.from({ length: 12 }, (_, i) => ({ hour: 7 + i, tickets: hours.get(7 + i) ?? 0 })),
+    by_day: [...dayMap].map(([date, tickets]) => ({ date, tickets })),
+    by_service: services.map((sv) => {
+      const r = rows.filter((t) => t.serviceId === sv.id);
+      return { name: `${sv.name}`, tickets: r.length, avg_wait_min: avg(r.filter((t) => t.calledAt).map((t) => (t.calledAt! - t.createdAt) / 60000)) };
+    }).filter((x) => x.tickets > 0),
+  };
+}
+
+// ───────────── platform admin ─────────────
+export function setOrgStatus(orgId: string, status: OrgStatus) {
+  const s = S();
+  const o = s.orgs.find((x) => x.id === orgId);
+  if (!o) throw new QueueError("not_found");
+  o.status = status;
+  s.audit.push({ at: Date.now(), text: `${o.name} marked ${status}` });
+}
+export function setOrgPlan(orgId: string, plan: Plan) {
+  const s = S();
+  const o = s.orgs.find((x) => x.id === orgId);
+  if (!o) throw new QueueError("not_found");
+  o.plan = plan;
+  s.audit.push({ at: Date.now(), text: `${o.name} plan set to ${plan}` });
+}
+export function platformStats() {
+  const s = S();
+  const real = s.tickets.filter((t) => !t.sample);
+  return {
+    organisations: s.orgs.filter((o) => o.status === "approved").length,
+    pending: s.orgs.filter((o) => o.status === "pending").length,
+    branches: s.branches.length,
+    tickets_today: real.filter((t) => t.date === today()).length,
+    tickets_week: analytics({}, 7).totals.tickets,
+    events: s.events.length,
+  };
+}
+export function recentAudit(limit = 25) {
+  const s = S();
+  const ev = s.events.slice(-limit).map((e) => {
+    const t = s.tickets.find((x) => x.id === e.ticketId);
+    return { at: e.at, text: `${t?.number ?? "ticket"} — ${e.event.replace(":", " via ")}` };
+  });
+  return [...s.audit, ...ev].sort((a, b) => b.at - a.at).slice(0, limit).map((x) => ({ at: new Date(x.at).toISOString(), text: x.text }));
 }

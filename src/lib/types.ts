@@ -41,6 +41,44 @@ export interface BranchDetail extends BranchResult {
   hours: string;
 }
 
+export type Role = "staff" | "org" | "admin";
+export type OrgStatus = "pending" | "approved" | "suspended";
+export type Plan = "pilot" | "starter" | "growth";
+
+export interface Notification {
+  id: string;
+  ticket_id: string;
+  text: string;
+  kind: "joined" | "next" | "called" | "served" | "cancelled" | "info";
+  at: string;
+  read: boolean;
+}
+
+export interface Analytics {
+  days: number;
+  totals: {
+    tickets: number; served: number; no_show: number; cancelled: number;
+    completion_rate: number | null; no_show_rate: number | null;
+    avg_wait_min: number | null; avg_service_min: number | null;
+    avg_rating: number | null; ratings: number;
+  };
+  by_hour: { hour: number; tickets: number }[];
+  by_day: { date: string; tickets: number }[];
+  by_service: { name: string; tickets: number; avg_wait_min: number | null }[];
+}
+
+export interface BranchAdmin {
+  id: string; name: string; state: string; city: string; lga: string | null; neighbourhood: string | null;
+  street: string; postcode: string | null; lat: number | null; lng: number | null; phone: string | null;
+  open: string; close: string; days: number[];
+  services: { id: string; name: string; prefix: string; avg: number; active: boolean }[];
+  counters: { id: string; name: string }[];
+}
+
+export interface OrgSummary {
+  id: string; name: string; industry: Industry; status: OrgStatus; plan: Plan; branches: number; created_at: string;
+}
+
 export interface TicketView {
   ticket_id: string;
   ticket_number: string;
@@ -53,6 +91,8 @@ export interface TicketView {
   organisation_name: string;
   counter_name: string | null;
   created_at: string;
+  checked_in: boolean;
+  rated: boolean;
 }
 
 export interface StaffTicket {
@@ -60,6 +100,7 @@ export interface StaffTicket {
   ticket_number: string;
   status: TicketStatus;
   name: string;
+  checked_in: boolean;
   source: TicketSource;
   counter_name: string | null;
   created_at: string;
@@ -87,11 +128,18 @@ export const ERROR_TEXT: Record<string, string> = {
   branch_unavailable: "This branch is not available right now.",
   organisation_unavailable: "This organisation is not available yet.",
   not_authorised: "You are not allowed to do that.",
+  invalid_input: "Please check the details and try again.",
+  not_found: "That item could not be found.",
   walk_in_name_required: "Enter the customer's name.",
   queue_empty: "Nobody is waiting for this service.",
+  not_waiting: "This ticket is no longer in the queue.",
   counter_busy: "Finish the current customer at this counter first.",
   counter_unavailable: "That counter is not available.",
   ticket_not_found: "Ticket not found.",
+  bad_login: "That email or password is not correct.",
+  locked: "Too many wrong attempts. Try again in 15 minutes.",
+  weak_password: "Use at least 10 characters, different from the current one.",
+  email_taken: "An account with that email already exists.",
 };
 
 export function errorText(e: unknown): string {

@@ -1,9 +1,42 @@
 @import "tailwindcss";
 
-@theme inline {
-  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+@theme {
+  --font-sans: var(--f-body), ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+  /* Brand greens (replace Tailwind's teal so the whole app re-themes) */
+  --color-teal-50: #eef6ea;
+  --color-teal-100: #dcebd3;
+  --color-teal-200: #bfd9b0;
+  --color-teal-300: #9cc785;
+  --color-teal-400: #5f9f6f;
+  --color-teal-500: #3a8559;
+  --color-teal-600: #2a7250;
+  --color-teal-700: #1d5c3f;
+  --color-teal-800: #164a33;
+  --color-teal-900: #0f3a29;
+  --color-teal-950: #0a2a1d;
+  --color-ink: #0e1f17;
+  --color-paper: #f4f3ee;
+  --color-lime-accent: #c6f36b;
 }
 
 html { color-scheme: light; }
-body { background: #f8fafc; color: #0f172a; font-family: var(--font-sans); }
+h1, h2, h3, .font-display { font-family: var(--f-display), var(--f-body), ui-sans-serif, system-ui, sans-serif; letter-spacing: -0.025em; }
+h1 { text-wrap: balance; }
+.tnum { font-variant-numeric: tabular-nums; }
+/* ticket notches */
+.notch::before, .notch::after { content: ""; position: absolute; top: -10px; width: 20px; height: 20px; border-radius: 9999px; background: var(--color-paper); }
+.notch::before { left: -10px; } .notch::after { right: -10px; }
+body { background: var(--color-paper); color: var(--color-ink); font-family: var(--font-sans); }
+
+/* Dotted globe + ticker used on the home page */
+.dots {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.5) 1.4px, transparent 1.6px);
+  background-size: 11px 11px;
+}
+@keyframes marquee { to { transform: translateX(-50%); } }
+.marquee { overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+.marquee-track { display: flex; width: max-content; gap: 0.75rem; animation: marquee 45s linear infinite; }
+.marquee-track.rev { animation-direction: reverse; animation-duration: 55s; }
+@keyframes floaty { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-6px); } }
+.floaty { animation: floaty 6s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
