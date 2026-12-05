@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AddCounterForm, AddServiceForm, BranchForm } from "@/components/org-forms";
 import { Card, Page, PageHeader, btnGhost } from "@/components/ui";
-import { getBranchAdmin } from "@/lib/demo-store";
+import { getBranchAdmin } from "@/lib/store";
 import { requireRole } from "@/lib/session";
 import { toggleServiceAction } from "@/app/actions";
 
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function BranchAdminPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   await requireRole("org", `/org/branches/${id}`);
-  const b = getBranchAdmin(id);
+  const b = await getBranchAdmin(id);
   if (!b) notFound();
   return (
     <Page>

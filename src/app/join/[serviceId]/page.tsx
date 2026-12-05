@@ -3,13 +3,13 @@ import { notFound } from "next/navigation";
 import { IconQr } from "@/components/icons";
 import { JoinButton } from "@/components/join-button";
 import { Card, Page } from "@/components/ui";
-import { getService } from "@/lib/demo-store";
+import { getService } from "@/lib/store";
 
 export const metadata: Metadata = { title: "Join queue" };
 
 // Target of the branch QR code: /join/<serviceId>
 export default async function JoinPage({ params }: { params: Promise<{ serviceId: string }> }) {
-  const r = getService((await params).serviceId);
+  const r = await getService((await params).serviceId);
   if (!r?.branch) notFound();
   const s = r.branch.services.find((x) => x.id === r.service.id);
   if (!s) notFound();

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { IconBuilding, IconPin } from "@/components/icons";
 import { Bars, Card, Page, PageHeader, Stat, btnGhost, btnPrimary } from "@/components/ui";
-import { analytics, getOrganisation, listOrgBranches, listOrganisations } from "@/lib/demo-store";
+import { analytics, getOrganisation, listOrgBranches, listOrganisations } from "@/lib/store";
 import { requireRole } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Organisation dashboard" };
@@ -14,11 +14,11 @@ const STATUS: Record<string, string> = { approved: "bg-emerald-100 text-emerald-
 export default async function OrgDashboard({ searchParams }: { searchParams: Promise<{ org?: string; days?: string }> }) {
   await requireRole("org", "/org");
   const sp = await searchParams;
-  const orgs = listOrganisations();
-  const org = getOrganisation(sp.org ?? "") ?? getOrganisation("org-adeyemi") ?? orgs[0];
+  const orgs = await listOrganisations();
+  const org = await getOrganisation(sp.org ?? "") ?? await getOrganisation("org-adeyemi") ?? orgs[0];
   const days = [7, 14, 30].includes(Number(sp.days)) ? Number(sp.days) : 7;
-  const a = analytics({ orgId: org.id }, days);
-  const branches = listOrgBranches(org.id);
+  const a = await analytics({ orgId: org.id }, days);
+  const branches = await listOrgBranches(org.id);
   const fmtDay = (d: string) => new Date(d + "T12:00:00").toLocaleDateString("en-NG", { weekday: "short" });
   return (
     <Page>

@@ -4,18 +4,18 @@ import { notFound } from "next/navigation";
 import { IconClock, IconPin, IndustryIcon } from "@/components/icons";
 import { JoinButton } from "@/components/join-button";
 import { Card, Page } from "@/components/ui";
-import { getBranch } from "@/lib/demo-store";
+import { getBranch } from "@/lib/store";
 import { INDUSTRIES } from "@/lib/types";
 
 type P = { params: Promise<{ id: string }> };
 
 export async function generateMetadata({ params }: P): Promise<Metadata> {
-  const b = getBranch((await params).id);
+  const b = await getBranch((await params).id);
   return { title: b ? `${b.organisation_name} — ${b.branch_name}` : "Branch" };
 }
 
 export default async function BranchPage({ params }: P) {
-  const b = getBranch((await params).id);
+  const b = await getBranch((await params).id);
   if (!b) notFound();
   const industry = INDUSTRIES.find((i) => i.value === b.industry)?.label;
   return (

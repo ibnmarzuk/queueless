@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { getCustomerId, getRole } from "@/lib/session";
-import { unreadCount } from "@/lib/demo-store";
+import { unreadCount } from "@/lib/store";
 import { signOutAction } from "@/app/actions";
 import { IconBell, IconMenu } from "./icons";
 import { Logo } from "./ui";
@@ -10,7 +10,7 @@ const navLink = "rounded-lg px-3 py-2 text-sm font-medium text-slate-700 hover:b
 export async function Header() {
   const role = await getRole();
   const cid = await getCustomerId();
-  const unread = cid ? unreadCount(cid) : 0;
+  const unread = cid ? await unreadCount(cid) : 0;
   const consoleHref = role === "admin" ? "/admin" : role === "org" ? "/org" : "/staff";
   const links = (
     <>

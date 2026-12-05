@@ -2,13 +2,13 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LiveTicket } from "@/components/live-ticket";
 import { Page } from "@/components/ui";
-import { ticketView } from "@/lib/demo-store";
+import { ticketView } from "@/lib/store";
 import { getCustomerId } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Your ticket" };
 
 export default async function TicketPage({ params }: { params: Promise<{ id: string }> }) {
-  const t = ticketView((await params).id, { customerId: await getCustomerId() });
+  const t = await ticketView((await params).id, { customerId: await getCustomerId() });
   if (!t) {
     return (
       <Page narrow>

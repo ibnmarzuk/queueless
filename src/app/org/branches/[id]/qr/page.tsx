@@ -4,7 +4,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { PrintButton, QR } from "@/components/qr";
 import { Page } from "@/components/ui";
-import { getBranchAdmin } from "@/lib/demo-store";
+import { getBranchAdmin } from "@/lib/store";
 import { requireRole } from "@/lib/session";
 
 export const metadata: Metadata = { title: "QR posters" };
@@ -13,7 +13,7 @@ export const dynamic = "force-dynamic";
 export default async function QrPosters({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
   await requireRole("org", `/org/branches/${id}/qr`);
-  const b = getBranchAdmin(id);
+  const b = await getBranchAdmin(id);
   if (!b) notFound();
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("x-forwarded-host") ?? h.get("host")}`;

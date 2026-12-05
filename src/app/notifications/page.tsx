@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { IconBell } from "@/components/icons";
 import { Card, Page, PageHeader, btnGhost } from "@/components/ui";
-import { listNotifications } from "@/lib/demo-store";
+import { listNotifications } from "@/lib/store";
 import { getCustomerId } from "@/lib/session";
 import { markReadAction } from "../actions";
 
@@ -13,7 +13,7 @@ const fmt = (iso: string) => new Date(iso).toLocaleString("en-NG", { timeZone: "
 
 export default async function Notifications() {
   const cid = await getCustomerId();
-  const items = cid ? listNotifications(cid) : [];
+  const items = cid ? await listNotifications(cid) : [];
   const unread = items.filter((n) => !n.read).length;
   return (
     <Page narrow>

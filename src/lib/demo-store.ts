@@ -11,16 +11,16 @@ interface Branch {
   neighbourhood?: string; street: string; postcode?: string; lat?: number; lng?: number;
   open: string; close: string; days: number[];
 }
-interface Service { id: string; branchId: string; name: string; prefix: string; avg: number; hidden?: boolean }
+export interface Service { id: string; branchId: string; name: string; prefix: string; avg: number; hidden?: boolean }
 interface Counter { id: string; branchId: string; name: string }
-interface Ticket {
+export interface Ticket {
   id: string; serviceId: string; branchId: string; customerId?: string; walkInName?: string;
   date: string; seq: number; number: string; status: TicketStatus; source: TicketSource;
   counterId?: string; createdAt: number; calledAt?: number; servingAt?: number; finishedAt?: number;
   checkedInAt?: number; rating?: number; comment?: string; sample?: boolean;
 }
 interface Notif { id: string; customerId: string; ticketId: string; kind: Notification["kind"]; text: string; at: number; read: boolean }
-interface State {
+export interface State {
   orgs: Org[]; branches: Branch[]; services: Service[]; counters: Counter[]; tickets: Ticket[];
   seqs: Map<string, number>; events: { ticketId: string; event: string; at: number }[];
   notifs: Notif[]; audit: { at: number; text: string }[];
@@ -31,7 +31,7 @@ const QUEUED: TicketStatus[] = ["waiting", "notified"];
 const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
 const id = () => crypto.randomUUID();
 
-function seed(): State {
+export function buildSeed(): State {
   const s: State = { orgs: [], branches: [], services: [], counters: [], tickets: [], seqs: new Map(), events: [], notifs: [], audit: [] };
   const org = (key: string, name: string, industry: Industry) => {
     s.orgs.push({ id: key, name, industry, status: "approved", plan: "pilot", createdAt: Date.now() - 20 * 86400000 });
@@ -114,7 +114,7 @@ function seedHistory(s: State) {
 }
 
 const g = globalThis as unknown as { __queueless?: State };
-const S = (): State => (g.__queueless ??= seed());
+const S = (): State => (g.__queueless ??= buildSeed());
 
 const haversine = (a: number, b: number, c: number, d: number) => {
   const r = (x: number) => (x * Math.PI) / 180;
@@ -440,7 +440,7 @@ export interface BranchInput {
   lat?: number; lng?: number; open: string; close: string; days: number[];
 }
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
-function validBranch(i: BranchInput) {
+export function validBranch(i: BranchInput) {
   if (!i.name.trim() || !i.state.trim() || !i.city.trim() || !i.street.trim()) throw new QueueError("invalid_input");
   if (!HHMM.test(i.open) || !HHMM.test(i.close) || i.open >= i.close || !i.days.length) throw new QueueError("invalid_input");
   if (i.postcode && !/^\d{6}$/.test(i.postcode)) throw new QueueError("invalid_input");
@@ -496,6 +496,10 @@ export function analytics(scope: { orgId?: string; branchId?: string }, days = 7
   );
   const cutoff = new Date(Date.now() - days * 86400000).toLocaleDateString("en-CA", { timeZone: "Africa/Lagos" });
   const rows = s.tickets.filter((t) => branchIds.has(t.branchId) && t.date >= cutoff);
+  return computeAnalytics(rows, s.services.filter((sv) => branchIds.has(sv.branchId)), days);
+}
+
+export function computeAnalytics(rows: Ticket[], services: Service[], days: number): Analytics {
   const done = rows.filter((t) => ["served", "no_show", "cancelled"].includes(t.status));
   const served = rows.filter((t) => t.status === "served");
   const waits = rows.filter((t) => t.calledAt).map((t) => (t.calledAt! - t.createdAt) / 60000);
@@ -526,7 +530,7 @@ export function analytics(scope: { orgId?: string; branchId?: string }, days = 7
     },
     by_hour: Array.from({ length: 12 }, (_, i) => ({ hour: 7 + i, tickets: hours.get(7 + i) ?? 0 })),
     by_day: [...dayMap].map(([date, tickets]) => ({ date, tickets })),
-    by_service: s.services.filter((sv) => branchIds.has(sv.branchId)).map((sv) => {
+    by_service: services.map((sv) => {
       const r = rows.filter((t) => t.serviceId === sv.id);
       return { name: `${sv.name}`, tickets: r.length, avg_wait_min: avg(r.filter((t) => t.calledAt).map((t) => (t.calledAt! - t.createdAt) / 60000)) };
     }).filter((x) => x.tickets > 0),

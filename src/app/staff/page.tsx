@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { StaffConsole } from "@/components/staff-console";
 import { Page, btnGhost } from "@/components/ui";
-import { listBranchesForStaff, staffBoard } from "@/lib/demo-store";
+import { listBranchesForStaff, staffBoard } from "@/lib/store";
 import { requireRole } from "@/lib/session";
 
 export const metadata: Metadata = { title: "Staff console" };
@@ -9,9 +9,9 @@ export const dynamic = "force-dynamic";
 
 export default async function StaffPage({ searchParams }: { searchParams: Promise<{ branch?: string }> }) {
   await requireRole("staff", "/staff");
-  const branches = listBranchesForStaff();
+  const branches = await listBranchesForStaff();
   const branchId = (await searchParams).branch ?? branches[0].id;
-  const board = staffBoard(branchId) ?? staffBoard(branches[0].id)!;
+  const board = (await staffBoard(branchId)) ?? (await staffBoard(branches[0].id))!;
   return (
     <Page>
       <header className="mb-6 flex flex-wrap items-end justify-between gap-3">

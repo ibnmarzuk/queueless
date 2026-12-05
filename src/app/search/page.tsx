@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { BranchCard } from "@/components/branch-card";
 import { SearchForm } from "@/components/search-form";
 import { Page, PageHeader } from "@/components/ui";
-import { searchBranches } from "@/lib/demo-store";
+import { searchBranches } from "@/lib/store";
 
 export const metadata: Metadata = { title: "Find a queue" };
 
@@ -15,7 +15,7 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
   const lat = v.lat ? Number(v.lat) : undefined;
   const lng = v.lng ? Number(v.lng) : undefined;
   const gps = lat != null && lng != null && Number.isFinite(lat) && Number.isFinite(lng);
-  const results = searchBranches({ q: v.q, industry: v.industry, lga: v.lga, postcode: v.postcode, lat: gps ? lat : undefined, lng: gps ? lng : undefined });
+  const results = await searchBranches({ q: v.q, industry: v.industry, lga: v.lga, postcode: v.postcode, lat: gps ? lat : undefined, lng: gps ? lng : undefined });
   return (
     <Page>
       <PageHeader title="Find a queue" sub="Compare nearby branches and join from wherever you are." />

@@ -1,14 +1,14 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Page, PageHeader, StatusBadge } from "@/components/ui";
-import { myTickets } from "@/lib/demo-store";
+import { myTickets } from "@/lib/store";
 import { getCustomerId } from "@/lib/session";
 
 export const metadata: Metadata = { title: "My tickets" };
 
 export default async function MyTickets() {
   const cid = await getCustomerId();
-  const tickets = cid ? myTickets(cid) : [];
+  const tickets = cid ? await myTickets(cid) : [];
   const active = tickets.filter((t) => ["waiting", "notified", "called", "serving"].includes(t.status));
   const past = tickets.filter((t) => !active.includes(t));
   const row = (t: (typeof tickets)[number]) => (

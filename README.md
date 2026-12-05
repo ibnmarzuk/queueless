@@ -68,3 +68,16 @@ Lighthouse (mobile, production build): performance 98–100, accessibility 100, 
 2. Pilot with one clinic or bank in Ilorin; collect real service times.
 3. SMS/WhatsApp "your turn is near" notifications (cost per message needs pricing).
 4. Appointment queues, configurable priority rules and staff-to-counter assignment.
+
+## Database: Neon Postgres
+
+When `DATABASE_URL` is set (the Vercel Neon integration sets it), the app uses Neon through `src/lib/pg-store.ts`.
+The schema (`src/lib/schema.ts`) is created and seeded automatically on first request; there is no separate migration step.
+Without `DATABASE_URL` it falls back to the in-memory demo store (`src/lib/demo-store.ts`).
+`src/lib/store.ts` is the single entry point that chooses between them.
+
+Queue safety on Postgres: per-service-per-day counter upsert, `FOR UPDATE` row locks, `FOR UPDATE SKIP LOCKED` for call-next,
+and a unique partial index for one active ticket per customer and service.
+The older `supabase/migrations` files are kept for reference only and are not used by this backend.
+
+Run the browser suite against Postgres: `DATABASE_URL=postgres://... npm run build && npx next start -p 3100`, then `BASE=http://localhost:3100 npm run test:e2e`.

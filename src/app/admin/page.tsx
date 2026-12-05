@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { INDUSTRIES, type OrgStatus, type Plan } from "@/lib/types";
 import { Card, Page, PageHeader, Stat, btnDanger, btnGhost, btnPrimary } from "@/components/ui";
-import { listOrganisations, platformStats, recentAudit } from "@/lib/demo-store";
+import { listOrganisations, platformStats, recentAudit } from "@/lib/store";
 import { requireRole } from "@/lib/session";
 import { setOrgPlanAction, setOrgStatusAction } from "../actions";
 
@@ -14,10 +14,10 @@ const time = (iso: string) => new Date(iso).toLocaleString("en-NG", { timeZone: 
 
 export default async function Admin() {
   await requireRole("admin", "/admin");
-  const stats = platformStats();
-  const orgs = listOrganisations();
+  const stats = await platformStats();
+  const orgs = await listOrganisations();
   const pending = orgs.filter((o) => o.status === "pending");
-  const audit = recentAudit(20);
+  const audit = await recentAudit(20);
   return (
     <Page>
       <PageHeader title="Platform admin" sub="Review organisations and keep an eye on activity." />
