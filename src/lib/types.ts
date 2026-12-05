@@ -40,6 +40,8 @@ export interface ServiceInfo {
 export interface BranchDetail extends BranchResult {
   services: ServiceInfo[];
   hours: string;
+  lat?: number | null;
+  lng?: number | null;
 }
 
 export type Role = "staff" | "org" | "admin";
