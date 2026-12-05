@@ -6,7 +6,7 @@ export function Logo({ className = "", light = false }: { className?: string; li
     <Link href="/" className={`inline-flex items-center gap-2 ${light ? "text-white" : "text-ink"} ${className}`} aria-label="QueueLess home">
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img src="/brand/queueless-mark.svg" alt="" width="36" height="36" className="size-9" />
-      <span className="text-xl font-black uppercase italic tracking-tight">Queue<span className={light ? "text-lime-accent" : "text-teal-700"}>Less</span></span>
+      <span className="font-display text-xl font-extrabold uppercase italic tracking-tight">Queue<span className={light ? "text-lime-accent" : "text-teal-700"}>Less</span></span>
     </Link>
   );
 }

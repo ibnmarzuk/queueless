@@ -69,7 +69,7 @@ export function Footer() {
           <p className="text-sm text-slate-600">Built in Ilorin, Kwara State.</p>
         </div>
         <nav aria-label="For customers" className="space-y-2">
-          <p className="text-sm font-semibold text-slate-900">Customers</p>
+          <p className="font-display text-base font-bold text-ink">Customers</p>
           <ul className="space-y-2">
             <li><Link className={col} href="/search">Find a queue</Link></li>
             <li><Link className={col} href="/my-tickets">My tickets</Link></li>
@@ -77,14 +77,14 @@ export function Footer() {
           </ul>
         </nav>
         <nav aria-label="For organisations" className="space-y-2">
-          <p className="text-sm font-semibold text-slate-900">Organisations</p>
+          <p className="font-display text-base font-bold text-ink">Organisations</p>
           <ul className="space-y-2">
             <li><Link className={col} href="/business">Register your organisation</Link></li>
             <li><Link className={col} href="/signin">Staff and admin sign in</Link></li>
           </ul>
         </nav>
         <div className="space-y-2 text-sm text-slate-600">
-          <p className="font-semibold text-slate-900">Good to know</p>
+          <p className="font-display text-base font-bold text-ink">Good to know</p>
           <p>Waiting times are estimates, not guarantees.</p>
           <p>QueueLess is not an official government platform unless an institution formally authorises it.</p>
         </div>

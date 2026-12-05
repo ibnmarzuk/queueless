@@ -40,7 +40,7 @@ function Chips({ row }: { row: 0 | 1 }) {
   return (
     <>
       {(row === 0 ? ROW_A : ROW_B).map((x) => /^[A-Z]-\d+$/.test(x)
-        ? <span key={x} className="shrink-0 rounded-full bg-ink px-5 py-3 font-mono text-sm font-bold text-lime-accent">{x}</span>
+        ? <span key={x} className="shrink-0 rounded-full bg-ink px-5 py-3 text-sm font-semibold text-lime-accent">{x}</span>
         : <span key={x} className="shrink-0 rounded-full bg-white px-5 py-3 text-sm font-medium text-slate-700 ring-1 ring-black/5">{x}</span>)}
     </>
   );
@@ -55,7 +55,7 @@ export default function Home() {
             <p className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-sm font-medium text-slate-800 shadow-sm ring-1 ring-black/5">
               <span className="size-2 rounded-full bg-teal-600" aria-hidden="true" /> Now piloting in Ilorin, Kwara State
             </p>
-            <h1 className="mt-5 text-5xl font-light leading-[1.02] tracking-[-0.04em] text-ink sm:text-6xl lg:text-7xl">
+            <h1 className="mt-5 text-5xl font-bold leading-[1.02] tracking-[-0.035em] text-ink sm:text-6xl lg:text-7xl">
               Skip the crowd.<br /><strong className="font-extrabold">Keep your place in line.</strong>
             </h1>
             <p className="mt-5 max-w-md text-lg text-slate-700">Live queues for clinics, banks and service centres, on your phone. Arrive when it is your turn.</p>
@@ -111,21 +111,21 @@ export default function Home() {
 
       <Page>
         <section aria-labelledby="sectors" className="py-6">
-          <h2 id="sectors" className="text-3xl font-light tracking-[-0.03em] text-ink sm:text-4xl">Built for the places we wait most</h2>
+          <h2 id="sectors" className="text-3xl font-bold tracking-[-0.03em] text-ink sm:text-4xl">Built for the places we wait most</h2>
           <p className="mt-2 max-w-2xl text-slate-700">One platform, five sectors, each with its own services and rules.</p>
           <ul className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {SECTORS.map((s) => (
               <li key={s.i}>
                 <Link href={`/search?industry=${s.i}`} className="group flex h-full flex-col gap-3 rounded-3xl border border-black/5 bg-white p-5 shadow-sm transition hover:border-teal-600 hover:shadow-md">
                   <span className="flex size-12 items-center justify-center rounded-xl bg-teal-50 text-teal-800"><IndustryIcon industry={s.i} /></span>
-                  <h3 className="text-lg font-semibold text-slate-900">{s.t}</h3>
+                  <h3 className="text-xl font-bold text-ink">{s.t}</h3>
                   <p className="text-sm text-slate-700">{s.d}</p>
                   <span className="mt-auto text-sm font-semibold text-teal-800 group-hover:underline">Browse queues →</span>
                 </Link>
               </li>
             ))}
             <li className="flex flex-col justify-center rounded-2xl bg-teal-50 p-5">
-              <h3 className="text-lg font-semibold text-teal-950">Not on the list?</h3>
+              <h3 className="text-xl font-bold text-ink">Not on the list?</h3>
               <p className="mt-1 text-sm text-teal-900">QueueLess works for any counter-based service. Register your organisation and we will help you set it up.</p>
               <Link href="/business" className="mt-3 text-sm font-semibold text-teal-900 underline">Register your organisation</Link>
             </li>
@@ -133,7 +133,7 @@ export default function Home() {
         </section>
 
         <section id="how" aria-labelledby="how-h" className="scroll-mt-24 py-10">
-          <h2 id="how-h" className="text-3xl font-light tracking-[-0.03em] text-ink sm:text-4xl">How it works</h2>
+          <h2 id="how-h" className="text-3xl font-bold tracking-[-0.03em] text-ink sm:text-4xl">How it works</h2>
           <ol className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             {STEPS.map(([t, d], i) => (
               <li key={t} className="rounded-3xl border border-black/5 bg-white p-5">
@@ -165,7 +165,7 @@ export default function Home() {
             { t: "For organisations", icon: IconChart, items: ["One screen to call, serve, skip and recall", "Branches, services, counters and opening hours in one place", "Wait times, peaks, no-shows and satisfaction", "Role-based access and a full audit trail"] },
           ].map((c) => (
             <div key={c.t} className="rounded-3xl border border-black/5 bg-white p-6 shadow-sm">
-              <div className="flex items-center gap-3"><span className="flex size-11 items-center justify-center rounded-xl bg-teal-50 text-teal-800"><c.icon /></span><h3 className="text-xl font-semibold text-slate-900">{c.t}</h3></div>
+              <div className="flex items-center gap-3"><span className="flex size-11 items-center justify-center rounded-xl bg-teal-50 text-teal-800"><c.icon /></span><h3 className="text-xl font-bold text-ink">{c.t}</h3></div>
               <ul className="mt-4 space-y-2">
                 {c.items.map((x) => <li key={x} className="flex gap-2 text-slate-800"><IconCheck className="mt-0.5 size-5 shrink-0 text-teal-700" />{x}</li>)}
               </ul>
@@ -189,7 +189,7 @@ export default function Home() {
         </section>
 
         <section aria-labelledby="faq" className="mx-auto max-w-3xl py-12">
-          <h2 id="faq" className="text-3xl font-light tracking-[-0.03em] text-ink sm:text-4xl">Questions</h2>
+          <h2 id="faq" className="text-3xl font-bold tracking-[-0.03em] text-ink sm:text-4xl">Questions</h2>
           <div className="mt-6 divide-y divide-slate-200 rounded-3xl border border-black/5 bg-white">
             {FAQ.map(([q, a]) => (
               <details key={q} className="group p-4">
