@@ -35,6 +35,16 @@ await a.goto("/search?lat=8.48&lng=4.62&industry=healthcare");
 ok("GPS search shows distance", await seen(a.getByText(/km away/)));
 await a.goto("/search?postcode=240001");
 ok("postcode filter works", await seen(a.getByText("Adeyemi Family Clinic")));
+ok("exact postcode is labelled", await seen(a.getByText(/Same postcode · 240001/)));
+await a.goto("/search?postcode=2400");
+ok("partial postcode finds the same area", (await seen(a.getByText("Same area · 240003"))) && (await seen(a.getByText("Same area · 240002"))));
+await a.goto("/search?postcode=240001");
+const order = await a.locator("li h3").allInnerTexts();
+ok("exact postcode ranks first", order[0] === "Adeyemi Family Clinic", order.join(" | "));
+await a.goto("/search?postcode=999999");
+ok("unrelated postcode finds nothing", await seen(a.getByText("Nothing matches yet")));
+await a.goto("/search?postcode=12");
+ok("short postcode explains the format", await seen(a.getByRole("alert").getByText(/3 to 6 digits/)));
 
 // ── customer A joins
 await a.goto("/search?q=Tanke");

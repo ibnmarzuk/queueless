@@ -102,3 +102,7 @@ Customers can tap **Turn on alerts** on their ticket. When they become "next", a
 - Alerts belong to the anonymous customer cookie, so they only reach the device that joined. They need the database (Neon).
 - Android and desktop Chrome, Edge and Firefox work in the browser. iPhone needs the site added to the Home Screen first (iOS 16.4+).
 - Test: start the server with `QL_PUSH_DRY_RUN=1` (logs instead of sending) and run `node e2e/push.mjs`. Real delivery needs a device.
+
+## Postcode search
+
+Type a postcode (3 to 6 digits) on the search page. Nigerian postcodes are six digits and hierarchical, so branches are ranked by how many leading digits they share with the postcode you type: **same postcode**, then **same area** (first four digits), then **same town** (first three), each labelled on the result. Within a group the nearest (if location is on), then the shortest wait, comes first. This is a postal-hierarchy ranking, not a measured distance; "Use my location" gives real distance. The demo branch postcodes are illustrative.

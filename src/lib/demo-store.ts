@@ -1,5 +1,6 @@
 // In-memory demo backend. Mirrors the SQL functions in supabase/migrations/0001_core.sql
 // so the whole product can be run and tested without a Supabase project.
+import { MATCH_RANK, postcodeMatch } from "./postcode";
 import {
   Analytics, BranchAdmin, BranchDetail, BranchResult, Industry, Notification, OrgStatus, OrgSummary, Plan,
   QueueError, StaffBoard, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
@@ -141,6 +142,10 @@ export interface SearchInput {
   postcode?: string; q?: string; industry?: string;
 }
 
+export const byRelevance = (a: BranchResult, b: BranchResult) =>
+  (b.postcode_match ? MATCH_RANK[b.postcode_match] : 0) - (a.postcode_match ? MATCH_RANK[a.postcode_match] : 0) ||
+  (a.distance_km ?? 1e9) - (b.distance_km ?? 1e9) || a.est_wait_minutes - b.est_wait_minutes || a.branch_name.localeCompare(b.branch_name);
+
 export function searchBranches(i: SearchInput): BranchResult[] {
   const s = S();
   const eq = (a?: string, b?: string) => !b || (a ?? "").toLowerCase() === b.toLowerCase();
@@ -150,7 +155,8 @@ export function searchBranches(i: SearchInput): BranchResult[] {
     const o = s.orgs.find((x) => x.id === b.orgId)!;
     if (o.status !== "approved") continue;
     if (!eq(b.state, i.state) || !eq(b.city, i.city) || !eq(b.lga, i.lga)) continue;
-    if (i.postcode && b.postcode !== i.postcode) continue;
+    const pm = i.postcode ? postcodeMatch(i.postcode, b.postcode ?? null) : null;
+    if (i.postcode && !pm) continue;
     if (i.industry && o.industry !== i.industry) continue;
     if (q && ![b.name, o.name, b.neighbourhood, b.street].some((x) => x?.toLowerCase().includes(q))) continue;
     let d: number | null = null;
@@ -161,11 +167,11 @@ export function searchBranches(i: SearchInput): BranchResult[] {
     const st = branchStats(s, b);
     out.push({
       branch_id: b.id, branch_name: b.name, organisation_name: o.name, industry: o.industry,
-      street_address: b.street, city: b.city, state: b.state, lga: b.lga ?? null, postcode: b.postcode ?? null,
+      street_address: b.street, city: b.city, state: b.state, lga: b.lga ?? null, postcode: b.postcode ?? null, postcode_match: pm,
       distance_km: d, waiting: st.waiting, est_wait_minutes: st.est, is_open: st.open,
     });
   }
-  return out.sort((a, b) => (a.distance_km ?? 1e9) - (b.distance_km ?? 1e9) || a.branch_name.localeCompare(b.branch_name));
+  return out.sort(byRelevance);
 }
 
 export function getBranch(branchId: string): BranchDetail | null {

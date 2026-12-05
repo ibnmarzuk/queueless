@@ -26,8 +26,8 @@ export function SearchForm({ values = {}, id = "s" }: { values?: Record<string, 
         </select>
       </div>
       <div>
-        <label htmlFor={`${id}-pc`} className={labelCls}>Postcode <span className="font-normal text-slate-600">(optional)</span></label>
-        <input id={`${id}-pc`} name="postcode" inputMode="numeric" pattern="[0-9]{6}" maxLength={6} defaultValue={values.postcode} placeholder="e.g. 240101" className={inputCls} />
+        <label htmlFor={`${id}-pc`} className={labelCls}>Postcode <span className="font-normal text-slate-600">(optional, 3–6 digits)</span></label>
+        <input id={`${id}-pc`} name="postcode" inputMode="numeric" pattern="[0-9]{3,6}" title="3 to 6 digits, for example 240001 or 2400" maxLength={6} defaultValue={values.postcode} placeholder="e.g. 240001 or 2400" className={inputCls} />
       </div>
       <div className="flex flex-wrap items-end gap-3">
         <button className={btnPrimary} type="submit">Find queues</button>
