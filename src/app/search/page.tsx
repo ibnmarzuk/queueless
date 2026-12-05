@@ -18,10 +18,10 @@ export default async function SearchPage({ searchParams }: { searchParams: SP })
   const results = await searchBranches({ q: v.q, industry: v.industry, lga: v.lga, postcode: v.postcode, lat: gps ? lat : undefined, lng: gps ? lng : undefined });
   return (
     <Page>
-      <PageHeader title="Find a queue" sub="Compare nearby branches and join from wherever you are." />
+      <PageHeader eyebrow="Ilorin" title="Find a queue" sub="Compare nearby branches and join from wherever you are." />
       <div className="max-w-3xl"><SearchForm values={v} id="page" /></div>
       <section aria-live="polite" className="mt-8">
-        <h2 className="text-lg font-semibold text-slate-900">{results.length} {results.length === 1 ? "branch" : "branches"} found{gps ? ", nearest first" : ""}</h2>
+        <h2 className="font-display text-2xl font-bold text-ink">{results.length} {results.length === 1 ? "branch" : "branches"} found{gps ? ", nearest first" : ""}</h2>
         {results.length === 0 ? (
           <p className="mt-2 text-slate-700">Nothing matches yet. Try a wider area or remove a filter.</p>
         ) : (

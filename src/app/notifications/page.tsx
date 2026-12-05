@@ -17,14 +17,14 @@ export default async function Notifications() {
   const unread = items.filter((n) => !n.read).length;
   return (
     <Page narrow>
-      <PageHeader title="Notifications" sub="Updates about your queues." actions={unread > 0 ? <form action={markReadAction}><button className={btnGhost}>Mark all as read</button></form> : undefined} />
+      <PageHeader eyebrow="Updates" title="Notifications" sub="Updates about your queues." actions={unread > 0 ? <form action={markReadAction}><button className={btnGhost}>Mark all as read</button></form> : undefined} />
       {items.length === 0 ? (
         <Card className="text-center"><IconBell className="mx-auto text-slate-500" /><p className="mt-2 text-slate-700">Nothing yet. When you join a queue, updates appear here.</p></Card>
       ) : (
         <ul className="space-y-2">
           {items.map((n) => (
             <li key={n.id}>
-              <Link href={`/ticket/${n.ticket_id}`} className={`block rounded-2xl border p-4 hover:border-teal-600 ${n.read ? "border-slate-200 bg-white" : "border-teal-300 bg-teal-50"}`}>
+              <Link href={`/ticket/${n.ticket_id}`} className={`block rounded-3xl border p-5 transition hover:-translate-y-0.5 ${n.read ? "border-black/5 bg-white" : "border-lime-accent bg-lime-accent/30"}`}>
                 <p className="font-medium text-slate-900">{n.text}</p>
                 <p className="mt-1 text-xs text-slate-700">{fmt(n.at)}</p>
               </Link>

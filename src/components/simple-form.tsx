@@ -27,7 +27,7 @@ export function BusinessForm({ action, industries }: { action: (p: FormState, f:
     </div>
   );
   return (
-    <form action={a} className="space-y-3 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">
+    <form action={a} className="space-y-3 rounded-3xl border border-black/5 bg-white p-6 shadow-[0_20px_50px_-20px_rgba(14,31,23,0.3)]">
       {f("name", "Organisation name", "e.g. Adeyemi Family Clinic")}
       <div>
         <label htmlFor="industry" className={labelCls}>Industry</label>

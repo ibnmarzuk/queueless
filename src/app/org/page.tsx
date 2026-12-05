@@ -24,16 +24,16 @@ export default async function OrgDashboard({ searchParams }: { searchParams: Pro
     <Page>
       <PageHeader
         title={org.name}
-        sub="Organisation dashboard"
+        eyebrow="Organisation" sub="Dashboard, analytics and branches."
         actions={
           <form method="get" className="flex flex-wrap items-end gap-2">
             <div>
               <label htmlFor="org" className="mb-1 block text-sm font-medium text-slate-800">Organisation (demo switcher)</label>
-              <select id="org" name="org" defaultValue={org.id} className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-base">{orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
+              <select id="org" name="org" defaultValue={org.id} className="min-h-11 rounded-2xl border border-black/10 bg-white px-4 text-base">{orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
             </div>
             <div>
               <label htmlFor="days" className="mb-1 block text-sm font-medium text-slate-800">Period</label>
-              <select id="days" name="days" defaultValue={days} className="min-h-11 rounded-xl border border-slate-300 bg-white px-3 text-base">{[7, 14, 30].map((d) => <option key={d} value={d}>Last {d} days</option>)}</select>
+              <select id="days" name="days" defaultValue={days} className="min-h-11 rounded-2xl border border-black/10 bg-white px-4 text-base">{[7, 14, 30].map((d) => <option key={d} value={d}>Last {d} days</option>)}</select>
             </div>
             <button className={btnGhost}>Apply</button>
           </form>
@@ -59,12 +59,12 @@ export default async function OrgDashboard({ searchParams }: { searchParams: Pro
       </section>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">
-        <Card><h2 className="mb-3 font-semibold text-slate-900">Tickets per day</h2><Bars label="Tickets per day" data={a.by_day.map((d) => ({ label: fmtDay(d.date), value: d.tickets }))} /></Card>
-        <Card><h2 className="mb-3 font-semibold text-slate-900">Busiest hours</h2><Bars label="Tickets by hour of day" data={a.by_hour.map((h) => ({ label: String(h.hour), value: h.tickets }))} /></Card>
+        <Card><h2 className="font-display mb-3 text-xl font-bold text-ink">Tickets per day</h2><Bars label="Tickets per day" data={a.by_day.map((d) => ({ label: fmtDay(d.date), value: d.tickets }))} /></Card>
+        <Card><h2 className="font-display mb-3 text-xl font-bold text-ink">Busiest hours</h2><Bars label="Tickets by hour of day" data={a.by_hour.map((h) => ({ label: String(h.hour), value: h.tickets }))} /></Card>
       </div>
 
       <Card className="mt-4 overflow-x-auto">
-        <h2 className="mb-3 font-semibold text-slate-900">By service</h2>
+        <h2 className="font-display mb-3 text-xl font-bold text-ink">By service</h2>
         {a.by_service.length === 0 ? <p className="text-slate-700">No activity in this period.</p> : (
           <table className="w-full min-w-96 text-left text-sm">
             <thead><tr className="border-b border-slate-200 text-slate-700"><th className="py-2 font-medium">Service</th><th className="py-2 font-medium">Tickets</th><th className="py-2 font-medium">Avg wait</th></tr></thead>
@@ -75,14 +75,14 @@ export default async function OrgDashboard({ searchParams }: { searchParams: Pro
 
       <section aria-labelledby="br" className="mt-8">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-          <h2 id="br" className="text-xl font-semibold text-slate-900">Branches</h2>
+          <h2 id="br" className="font-display text-2xl font-bold text-ink">Branches</h2>
           <Link href={`/org/branches/new?org=${org.id}`} className={btnPrimary}>Add branch</Link>
         </div>
         <ul className="grid gap-3 md:grid-cols-2">
           {branches.map((b) => (
             <li key={b.id}>
-              <Link href={`/org/branches/${b.id}`} className="flex h-full items-start gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm hover:border-teal-600">
-                <span className="flex size-11 shrink-0 items-center justify-center rounded-xl bg-teal-50 text-teal-800"><IconBuilding /></span>
+              <Link href={`/org/branches/${b.id}`} className="flex h-full items-start gap-3 rounded-3xl border border-black/5 bg-white p-4 shadow-sm hover:border-teal-600">
+                <span className="flex size-11 shrink-0 items-center justify-center rounded-2xl bg-ink text-lime-accent"><IconBuilding /></span>
                 <span className="min-w-0">
                   <span className="block font-semibold text-slate-900">{b.name}</span>
                   <span className="flex items-center gap-1 text-sm text-slate-700"><IconPin className="size-4" />{b.street}, {b.city}</span>
@@ -95,7 +95,7 @@ export default async function OrgDashboard({ searchParams }: { searchParams: Pro
       </section>
 
       <Card className="mt-8">
-        <h2 className="font-semibold text-slate-900">Subscription</h2>
+        <h2 className="font-display text-xl font-bold text-ink">Subscription</h2>
         <p className="mt-1 text-slate-700">You are on the <strong className="capitalize">{org.plan}</strong> plan. Pilot organisations use QueueLess free while we learn together. Billing and paid plans are not enabled yet.</p>
       </Card>
     </Page>

@@ -20,7 +20,7 @@ export default async function Admin() {
   const audit = await recentAudit(20);
   return (
     <Page>
-      <PageHeader title="Platform admin" sub="Review organisations and keep an eye on activity." />
+      <PageHeader eyebrow="QueueLess team" title="Platform admin" sub="Review organisations and keep an eye on activity." />
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 lg:grid-cols-6">
         <Stat label="Live organisations" value={stats.organisations} />
         <Stat label="Awaiting review" value={stats.pending} />
@@ -31,13 +31,13 @@ export default async function Admin() {
       </div>
 
       <section aria-labelledby="rev" className="mt-8">
-        <h2 id="rev" className="mb-3 text-xl font-semibold text-slate-900">Awaiting review ({pending.length})</h2>
+        <h2 id="rev" className="font-display mb-3 text-2xl font-bold text-ink">Awaiting review ({pending.length})</h2>
         {pending.length === 0 ? <Card><p className="text-slate-700">Nothing to review right now.</p></Card> : (
           <ul className="space-y-3">
             {pending.map((o) => (
               <li key={o.id}>
                 <Card className="flex flex-wrap items-center justify-between gap-3">
-                  <div><p className="text-lg font-semibold text-slate-900">{o.name}</p><p className="text-sm text-slate-700">{INDUSTRIES.find((i) => i.value === o.industry)?.label} · {o.branches} branch · registered {time(o.created_at)}</p></div>
+                  <div><p className="font-display text-2xl font-bold text-ink">{o.name}</p><p className="text-sm text-slate-700">{INDUSTRIES.find((i) => i.value === o.industry)?.label} · {o.branches} branch · registered {time(o.created_at)}</p></div>
                   <div className="flex gap-2">
                     <form action={setOrgStatusAction.bind(null, o.id, "approved")}><button className={btnPrimary}>Approve<span className="sr-only"> {o.name}</span></button></form>
                     <form action={setOrgStatusAction.bind(null, o.id, "suspended")}><button className={btnDanger}>Reject<span className="sr-only"> {o.name}</span></button></form>
@@ -50,7 +50,7 @@ export default async function Admin() {
       </section>
 
       <section aria-labelledby="all" className="mt-8">
-        <h2 id="all" className="mb-3 text-xl font-semibold text-slate-900">All organisations</h2>
+        <h2 id="all" className="font-display mb-3 text-2xl font-bold text-ink">All organisations</h2>
         <Card className="overflow-x-auto p-0">
           <table className="w-full min-w-[40rem] text-left text-sm">
             <thead><tr className="border-b border-slate-200 text-slate-700"><th className="p-3 font-medium">Organisation</th><th className="p-3 font-medium">Status</th><th className="p-3 font-medium">Plan</th><th className="p-3 font-medium">Actions</th></tr></thead>
@@ -83,7 +83,7 @@ export default async function Admin() {
       </section>
 
       <section aria-labelledby="aud" className="mt-8">
-        <h2 id="aud" className="mb-3 text-xl font-semibold text-slate-900">Recent activity</h2>
+        <h2 id="aud" className="font-display mb-3 text-2xl font-bold text-ink">Recent activity</h2>
         <Card>
           <ul className="divide-y divide-slate-100 text-sm">
             {audit.map((a, i) => <li key={i} className="flex justify-between gap-3 py-2"><span className="text-slate-900">{a.text}</span><span className="shrink-0 text-slate-700">{time(a.at)}</span></li>)}

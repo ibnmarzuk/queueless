@@ -47,7 +47,7 @@ export function BranchForm({ orgId, branch }: { orgId: string; branch?: BranchAd
           {DAYS.map(([n, l]) => (
             <label key={n} className="cursor-pointer">
               <input type="checkbox" name="days" value={n} defaultChecked={typedDays ? typedDays.includes(String(n)) : branch ? branch.days.includes(n) : n <= 5} className="peer sr-only" />
-              <span className="inline-flex min-h-11 min-w-14 items-center justify-center rounded-xl border border-slate-300 bg-white px-3 text-sm font-semibold text-slate-800 peer-checked:border-teal-700 peer-checked:bg-teal-700 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-teal-700">{l}</span>
+              <span className="inline-flex min-h-11 min-w-14 items-center justify-center rounded-2xl border border-black/10 bg-white px-4 text-sm font-semibold text-slate-800 peer-checked:border-teal-700 peer-checked:bg-teal-700 peer-checked:text-white peer-focus-visible:outline-2 peer-focus-visible:outline-offset-2 peer-focus-visible:outline-teal-700">{l}</span>
             </label>
           ))}
         </div>

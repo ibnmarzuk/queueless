@@ -12,7 +12,7 @@ export default async function NewBranch({ searchParams }: { searchParams: Promis
   const org = await getOrganisation((await searchParams).org ?? "org-adeyemi");
   return (
     <Page narrow>
-      <Link href="/org" className="text-sm font-medium text-teal-800 underline">← Dashboard</Link>
+      <Link href="/org" className="inline-flex items-center rounded-full bg-white px-4 py-2 text-sm font-semibold text-ink shadow-sm hover:bg-white/70">← Dashboard</Link>
       <div className="mt-3"><PageHeader title="Add a branch" sub={org?.name} /></div>
       <Card>{org ? <BranchForm orgId={org.id} /> : <p>Organisation not found.</p>}</Card>
     </Page>

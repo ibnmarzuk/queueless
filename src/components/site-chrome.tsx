@@ -62,7 +62,7 @@ export function Footer() {
   const col = "text-sm text-slate-600 hover:text-slate-900";
   return (
     <footer className="mt-auto border-t border-black/5 bg-white/60">
-      <div className="mx-auto grid max-w-6xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
+      <div className="mx-auto grid max-w-5xl gap-8 px-4 py-10 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-3 lg:col-span-1">
           <Logo />
           <p className="text-sm text-slate-600">Less Waiting. Better Service. Smart queue management for the places Nigerians wait most.</p>

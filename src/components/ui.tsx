@@ -27,15 +27,26 @@ export function StatusBadge({ status }: { status: TicketStatus }) {
   return <span className={`inline-block rounded-full px-3 py-1 text-xs font-semibold ${b.cls}`}>{b.label}</span>;
 }
 
-export function PageHeader({ title, sub, actions }: { title: string; sub?: string; actions?: React.ReactNode }) {
+export function PageHeader({ title, sub, actions, eyebrow }: { title: string; sub?: string; actions?: React.ReactNode; eyebrow?: string }) {
   return (
-    <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
+    <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-3xl font-bold tracking-tight text-slate-900">{title}</h1>
-        {sub && <p className="mt-1 text-slate-700">{sub}</p>}
+        {eyebrow && <p className="mb-2 inline-flex items-center gap-2 rounded-full bg-lime-accent/70 px-3 py-1 text-xs font-bold uppercase tracking-wider text-ink">{eyebrow}</p>}
+        <h1 className="text-4xl font-bold tracking-tight text-ink sm:text-5xl">{title}</h1>
+        {sub && <p className="mt-2 max-w-2xl text-lg text-slate-700">{sub}</p>}
       </div>
       {actions}
     </div>
+  );
+}
+
+/** Dark, dotted hero panel used at the top of detail pages. */
+export function Hero({ children, className = "" }: { children: React.ReactNode; className?: string }) {
+  return (
+    <section className={`relative overflow-hidden rounded-[2rem] bg-ink p-6 text-white sm:p-10 ${className}`}>
+      <div aria-hidden="true" className="dots pointer-events-none absolute -right-24 -top-24 size-80 rounded-full opacity-40 [mask-image:radial-gradient(circle,#000_30%,transparent_70%)]" />
+      <div className="relative">{children}</div>
+    </section>
   );
 }
 
@@ -47,7 +58,7 @@ export function Stat({ label, value, hint }: { label: string; value: React.React
   return (
     <Card className="p-4">
       <p className="text-sm text-slate-700">{label}</p>
-      <p className="mt-1 text-3xl font-bold tracking-tight text-slate-900">{value}</p>
+      <p className="font-display tnum mt-1 text-4xl font-bold tracking-tight text-ink">{value}</p>
       {hint && <p className="mt-1 text-xs text-slate-600">{hint}</p>}
     </Card>
   );
@@ -80,9 +91,9 @@ export const btnGhost =
 export const btnDanger =
   "inline-flex min-h-11 items-center justify-center rounded-full border border-red-300 bg-white px-4 py-2 text-sm font-semibold text-red-800 hover:bg-red-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-700 disabled:opacity-60";
 export const inputCls =
-  "min-h-11 w-full rounded-xl border border-slate-300 bg-white px-3 py-2 text-base text-slate-900 placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700";
+  "min-h-11 w-full rounded-2xl border border-black/10 bg-white px-4 py-2 text-base text-slate-900 placeholder:text-slate-500 focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-teal-700";
 export const labelCls = "mb-1 block text-sm font-medium text-slate-800";
 
 export function Page({ children, narrow = false }: { children: React.ReactNode; narrow?: boolean }) {
-  return <div className={`mx-auto w-full px-4 py-8 ${narrow ? "max-w-xl" : "max-w-6xl"}`}>{children}</div>;
+  return <div className={`mx-auto w-full px-4 py-10 sm:py-14 ${narrow ? "max-w-xl" : "max-w-5xl"}`}>{children}</div>;
 }
