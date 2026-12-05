@@ -98,3 +98,9 @@ export async function branchOfService(serviceId: string): Promise<string | null>
 export async function branchOfTicket(ticketId: string): Promise<string | null> {
   return (await q("select branch_id from tickets where id=$1", [ticketId]))[0]?.branch_id ?? null;
 }
+
+// Counts only, for the health page. No emails, no hashes.
+export async function adminStatus() {
+  const r = (await q("select count(*) filter (where role='admin' and active)::int admins, count(*) filter (where role='admin' and must_change)::int awaiting_first_sign_in from users"))[0];
+  return { configured: !!(process.env.SUPER_ADMIN_EMAIL && process.env.SUPER_ADMIN_PASSWORD), admins: r.admins as number, awaiting_first_sign_in: r.awaiting_first_sign_in as number };
+}
