@@ -53,7 +53,7 @@ export default function Home() {
         <div className="mx-auto grid max-w-6xl items-center gap-8 px-4 pb-10 pt-10 lg:grid-cols-[1.05fr_.95fr] lg:pb-16 lg:pt-16">
           <div>
             <p className="inline-flex items-center gap-2 rounded-full bg-white px-3 py-1 text-sm font-medium text-slate-800 shadow-sm ring-1 ring-black/5">
-              <span className="size-2 rounded-full bg-teal-600" aria-hidden="true" /> Now piloting in Ilorin, Kwara State
+              <span className="size-2 rounded-full bg-teal-600" aria-hidden="true" /> Launching in Ilorin, Kwara State
             </p>
             <h1 className="mt-5 text-5xl font-bold leading-[1.02] tracking-[-0.035em] text-ink sm:text-6xl lg:text-7xl">
               Skip the crowd.<br /><strong className="font-extrabold">Keep your place in line.</strong>
