@@ -33,6 +33,7 @@ export const addBranch = pick("addBranch");
 export const updateBranch = pick("updateBranch");
 export const addService = pick("addService");
 export const setServiceActive = pick("setServiceActive");
+export const setQueueLimit = pick("setQueueLimit");
 export const addCounter = pick("addCounter");
 export const analytics = pick("analytics");
 export const setOrgStatus = pick("setOrgStatus");

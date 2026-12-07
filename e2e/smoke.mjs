@@ -194,6 +194,36 @@ ok("approved org now appears in the directory", await seen(c.getByText("Test Pha
 await o.goto("/admin");
 ok("org role cannot open admin", o.url().includes("/signin"));
 
+// ── queue limit (remote-joining rule)
+{
+  const ow = await ctx();
+  await signIn(ow, CODES.org, "/org/branches/br-poly");
+  const limits = ow.getByLabel("Stop remote joining at");
+  await limits.first().waitFor();
+  const n = await limits.count();
+  for (let i = 0; i < n; i++) {
+    await limits.nth(i).fill("1");
+    await ow.getByRole("button", { name: /^Save limit/ }).nth(i).click();
+    await ow.waitForTimeout(500);
+  }
+  // Fill the queue up to the limit first (the demo seed may already have people waiting), then check the next join is refused.
+  const c1 = await ctx(); const c2 = await ctx();
+  await c1.goto("/branch/br-poly");
+  await c1.getByRole("button", { name: /^Join/ }).first().click();
+  await c1.waitForTimeout(1200);
+  await c2.goto("/branch/br-poly");
+  await c2.getByRole("button", { name: /^Join/ }).first().click();
+  ok("a full queue refuses remote joins", await seen(c2.getByRole("alert").filter({ hasText: /queue is full/i })));
+  for (let i = 0; i < n; i++) {
+    await limits.nth(i).fill("");
+    await ow.getByRole("button", { name: /^Save limit/ }).nth(i).click();
+    await ow.waitForTimeout(500);
+  }
+  await c2.getByRole("button", { name: /^Join/ }).first().click();
+  await c2.waitForURL(/\/ticket\//, { timeout: 5000 }).catch(() => {});
+  ok("clearing the limit lets customers join again", c2.url().includes("/ticket/"));
+}
+
 // ── responsive: no horizontal overflow, mobile menu, screenshots
 const SHOTS = process.env.SHOTS ?? "/tmp";
 for (const [w, h] of [[360, 740], [768, 1024], [1280, 800]]) {

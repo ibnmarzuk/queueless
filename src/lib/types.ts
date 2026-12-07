@@ -74,7 +74,7 @@ export interface BranchAdmin {
   id: string; name: string; state: string; city: string; lga: string | null; neighbourhood: string | null;
   street: string; postcode: string | null; lat: number | null; lng: number | null; phone: string | null;
   open: string; close: string; days: number[];
-  services: { id: string; name: string; prefix: string; avg: number; active: boolean }[];
+  services: { id: string; name: string; prefix: string; avg: number; active: boolean; max_waiting: number | null }[];
   counters: { id: string; name: string }[];
 }
 
@@ -125,6 +125,7 @@ export class QueueError extends Error {
 }
 
 export const ERROR_TEXT: Record<string, string> = {
+  queue_full: "This queue is full right now. Please try again a little later.",
   already_in_queue: "You already have an active ticket for this service.",
   sign_in_required: "Please sign in to join a queue.",
   service_unavailable: "This service is not available right now.",

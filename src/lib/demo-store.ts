@@ -12,7 +12,7 @@ interface Branch {
   neighbourhood?: string; street: string; postcode?: string; lat?: number; lng?: number;
   open: string; close: string; days: number[];
 }
-export interface Service { id: string; branchId: string; name: string; prefix: string; avg: number; hidden?: boolean }
+export interface Service { id: string; branchId: string; name: string; prefix: string; avg: number; hidden?: boolean; maxWaiting?: number }
 interface Counter { id: string; branchId: string; name: string }
 export interface Ticket {
   id: string; serviceId: string; branchId: string; customerId?: string; walkInName?: string;
@@ -235,6 +235,8 @@ export function joinQueue(serviceId: string, source: TicketSource, customerId?: 
     if (!customerId) throw new QueueError("sign_in_required");
     if (s.tickets.some((t) => t.customerId === customerId && t.serviceId === serviceId && ACTIVE.includes(t.status)))
       throw new QueueError("already_in_queue");
+    if (sv.maxWaiting != null && s.tickets.filter((t) => t.serviceId === serviceId && t.date === today() && QUEUED.includes(t.status)).length >= sv.maxWaiting)
+      throw new QueueError("queue_full");
   }
   const key = `${serviceId}|${today()}`;
   const seq = (s.seqs.get(key) ?? 0) + 1;
@@ -437,7 +439,7 @@ function branchAdmin(s: State, b: Branch): BranchAdmin {
     id: b.id, name: b.name, state: b.state, city: b.city, lga: b.lga ?? null, neighbourhood: b.neighbourhood ?? null,
     street: b.street, postcode: b.postcode ?? null, lat: b.lat ?? null, lng: b.lng ?? null, phone: null,
     open: b.open, close: b.close, days: b.days,
-    services: s.services.filter((x) => x.branchId === b.id).map((x) => ({ id: x.id, name: x.name, prefix: x.prefix, avg: x.avg, active: !x.hidden })),
+    services: s.services.filter((x) => x.branchId === b.id).map((x) => ({ id: x.id, name: x.name, prefix: x.prefix, avg: x.avg, active: !x.hidden, max_waiting: x.maxWaiting ?? null })),
     counters: s.counters.filter((c) => c.branchId === b.id).map((c) => ({ id: c.id, name: c.name })),
   };
 }
@@ -483,6 +485,12 @@ export function addService(branchId: string, name: string, prefix: string, avg: 
   if (!name.trim() || !/^[A-Z]$/.test(p) || !Number.isInteger(avg) || avg < 1 || avg > 240) throw new QueueError("invalid_input");
   if (s.services.some((x) => x.branchId === branchId && x.prefix === p)) throw new QueueError("invalid_input");
   s.services.push({ id: id(), branchId, name: name.trim(), prefix: p, avg });
+}
+export function setQueueLimit(serviceId: string, limit: number | null) {
+  if (limit != null && (!Number.isInteger(limit) || limit < 1 || limit > 5000)) throw new QueueError("invalid_input");
+  const sv = S().services.find((x) => x.id === serviceId);
+  if (!sv) throw new QueueError("not_found");
+  sv.maxWaiting = limit ?? undefined;
 }
 export function setServiceActive(serviceId: string, active: boolean) {
   const sv = S().services.find((x) => x.id === serviceId);

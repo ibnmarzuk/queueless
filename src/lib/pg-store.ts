@@ -282,6 +282,10 @@ export async function joinQueue(serviceId: string, source: TicketSource, custome
       if (!customerId) throw new QueueError("sign_in_required");
       const dup = await c.query(`select 1 from tickets where customer_id=$1 and service_id=$2 and status in ${ACTIVE}`, [customerId, serviceId]);
       if (dup.rowCount) throw new QueueError("already_in_queue");
+      if (sv.max_waiting != null) {
+        const n = (await c.query(`select count(*)::int n from tickets where service_id=$1 and date=$2 and status in ${QUEUED}`, [serviceId, today()])).rows[0].n;
+        if (n >= sv.max_waiting) throw new QueueError("queue_full");
+      }
     }
     const date = today();
     const seq = (await c.query(
@@ -504,7 +508,7 @@ async function branchAdmins(c: Db, where: string, param: string): Promise<(Branc
     id: b.id, orgId: b.org_id, name: b.name, state: b.state, city: b.city, lga: b.lga ?? null, neighbourhood: b.neighbourhood ?? null,
     street: b.street, postcode: b.postcode ?? null, lat: b.lat ?? null, lng: b.lng ?? null, phone: null,
     open: b.open_at, close: b.close_at, days: b.days,
-    services: sv.rows.filter((x) => x.branch_id === b.id).map((x) => ({ id: x.id, name: x.name, prefix: x.prefix, avg: x.avg, active: !x.hidden })),
+    services: sv.rows.filter((x) => x.branch_id === b.id).map((x) => ({ id: x.id, name: x.name, prefix: x.prefix, avg: x.avg, active: !x.hidden, max_waiting: x.max_waiting ?? null })),
     counters: ct.rows.filter((x) => x.branch_id === b.id).map((x) => ({ id: x.id, name: x.name })),
   }));
 }
@@ -549,6 +553,12 @@ export async function addService(branchId: string, name: string, prefix: string,
     if (!name.trim() || !/^[A-Z]$/.test(p) || !Number.isInteger(avg) || avg < 1 || avg > 240) throw new QueueError("invalid_input");
     if ((await c.query("select 1 from services where branch_id=$1 and prefix=$2", [branchId, p])).rowCount) throw new QueueError("invalid_input");
     await c.query("insert into services(id,branch_id,name,prefix,avg) values($1,$2,$3,$4,$5)", [uid(), branchId, name.trim(), p, avg]);
+  });
+}
+export async function setQueueLimit(serviceId: string, limit: number | null) {
+  if (limit != null && (!Number.isInteger(limit) || limit < 1 || limit > 5000)) throw new QueueError("invalid_input");
+  await db(async (c) => {
+    if (!(await c.query("update services set max_waiting=$2 where id=$1", [serviceId, limit])).rowCount) throw new QueueError("not_found");
   });
 }
 export async function setServiceActive(serviceId: string, active: boolean) {

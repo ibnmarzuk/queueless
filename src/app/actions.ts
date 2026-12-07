@@ -251,6 +251,15 @@ export async function addServiceAction(branchId: string, _p: FormState, form: Fo
   }
 }
 
+export async function setQueueLimitAction(branchId: string, serviceId: string, form: FormData) {
+  await requireRole("org", `/org/branches/${branchId}`);
+  await assertBranch(branchId);
+  await assertService(serviceId);
+  const raw = str(form, "limit");
+  try { await store.setQueueLimit(serviceId, raw === "" ? null : Number(raw)); } catch { /* invalid input: leave the limit unchanged */ }
+  revalidatePath(`/org/branches/${branchId}`);
+}
+
 export async function toggleServiceAction(branchId: string, serviceId: string, active: boolean) {
   await requireRole("org", `/org/branches/${branchId}`);
   await assertBranch(branchId);

@@ -5,7 +5,7 @@ import { AddCounterForm, AddServiceForm, BranchForm } from "@/components/org-for
 import { Card, Page, PageHeader, btnGhost } from "@/components/ui";
 import { getBranchAdmin } from "@/lib/store";
 import { assertBranch, requireRole } from "@/lib/session";
-import { toggleServiceAction } from "@/app/actions";
+import { setQueueLimitAction, toggleServiceAction } from "@/app/actions";
 
 export const metadata: Metadata = { title: "Manage branch" };
 export const dynamic = "force-dynamic";
@@ -27,9 +27,15 @@ export default async function BranchAdminPage({ params }: { params: Promise<{ id
             <h2 className="font-display mb-3 text-2xl font-bold text-ink">Services</h2>
             <ul className="mb-4 space-y-2">
               {b.services.map((s) => (
-                <li key={s.id} className="flex items-center justify-between gap-3 rounded-2xl bg-paper px-3 py-2">
+                <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-paper px-3 py-2">
                   <span><span className="font-semibold text-slate-900">{s.prefix} · {s.name}</span><span className="block text-xs text-slate-700">avg {s.avg} min · {s.active ? "visible to customers" : "hidden"}</span></span>
                   <form action={toggleServiceAction.bind(null, b.id, s.id, !s.active)}><button className={btnGhost}>{s.active ? "Hide" : "Show"}<span className="sr-only"> {s.name}</span></button></form>
+                  <form action={setQueueLimitAction.bind(null, b.id, s.id)} className="flex basis-full items-center gap-2">
+                    <label htmlFor={`lim-${s.id}`} className="text-xs text-slate-700">Stop remote joining at</label>
+                    <input id={`lim-${s.id}`} name="limit" type="number" min={1} max={5000} defaultValue={s.max_waiting ?? ""} placeholder="no limit" className="min-h-9 w-24 rounded-xl border border-black/10 bg-white px-2 text-sm" />
+                    <span className="text-xs text-slate-700">waiting</span>
+                    <button className={btnGhost}>Save<span className="sr-only"> limit for {s.name}</span></button>
+                  </form>
                 </li>
               ))}
             </ul>
