@@ -64,4 +64,5 @@ create table if not exists push_subscriptions (
   created_at timestamptz not null default now()
 );
 create index if not exists push_customer on push_subscriptions(customer_id);
+alter table services add column if not exists max_waiting int;
 `;

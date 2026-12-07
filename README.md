@@ -21,8 +21,10 @@ Working MVP against the PRD, running on an **in-memory demo backend** (`src/lib/
 | Postgres schema, atomic queue functions, row level security, audit log | Built and tested (`0001_core.sql`, `0002_modules.sql`) |
 | Supabase Auth and Realtime, individual staff accounts, staff-to-counter assignment | **Not wired yet** |
 | SMS / WhatsApp / email delivery, subscriptions and payments | Not started |
-| Appointment-based and configurable priority queues, remote-joining rules | Not started |
-| University clearance workflow, support requests, map display, PostGIS | Not started |
+| Appointment-based and configurable priority queues | Not started |
+| Remote-joining rule: organisations can stop remote joins once a service has N people waiting | Built |
+| Map on each branch page (Google Maps embed + directions link, no API key) | Built |
+| University clearance workflow, support requests, PostGIS | Not started |
 
 ## Run it
 
