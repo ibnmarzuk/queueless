@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import { INDUSTRIES, type OrgStatus, type Plan } from "@/lib/types";
 import { Card, Page, PageHeader, Stat, btnDanger, btnGhost, btnPrimary } from "@/components/ui";
-import { listOrganisations, platformStats, recentAudit } from "@/lib/store";
+import { listOrganisations, listSupport, platformStats, recentAudit } from "@/lib/store";
 import Link from "next/link";
 import { liveAuth, requireRole } from "@/lib/session";
-import { setOrgPlanAction, setOrgStatusAction } from "../actions";
+import { setOrgPlanAction, setOrgStatusAction, setSupportResolvedAction } from "../actions";
 
 export const metadata: Metadata = { title: "Platform admin" };
 export const dynamic = "force-dynamic";
@@ -19,6 +19,8 @@ export default async function Admin() {
   const orgs = await listOrganisations();
   const pending = orgs.filter((o) => o.status === "pending");
   const audit = await recentAudit(20);
+  const help = await listSupport();
+  const openHelp = help.filter((h) => !h.resolved);
   return (
     <Page>
       <PageHeader eyebrow="QueueLess team" title="Platform admin" sub="Review organisations and keep an eye on activity." actions={liveAuth() ? <Link href="/team" className={btnPrimary}>Team &amp; logins</Link> : undefined} />
@@ -43,6 +45,25 @@ export default async function Admin() {
                     <form action={setOrgStatusAction.bind(null, o.id, "approved")}><button className={btnPrimary}>Approve<span className="sr-only"> {o.name}</span></button></form>
                     <form action={setOrgStatusAction.bind(null, o.id, "suspended")}><button className={btnDanger}>Reject<span className="sr-only"> {o.name}</span></button></form>
                   </div>
+                </Card>
+              </li>
+            ))}
+          </ul>
+        )}
+      </section>
+
+      <section aria-labelledby="help" className="mt-8">
+        <h2 id="help" className="font-display mb-3 text-2xl font-bold text-ink">Help requests ({openHelp.length} open)</h2>
+        {help.length === 0 ? <Card><p className="text-slate-700">No messages yet.</p></Card> : (
+          <ul className="space-y-3">
+            {help.map((h) => (
+              <li key={h.id}>
+                <Card className={`flex flex-wrap items-start justify-between gap-3 ${h.resolved ? "opacity-70" : ""}`}>
+                  <div className="min-w-0 flex-1">
+                    <p className="whitespace-pre-wrap break-words text-slate-900">{h.message}</p>
+                    <p className="mt-1 text-xs text-slate-700">{time(h.created_at)}{h.ticket_ref ? ` · ticket ${h.ticket_ref}` : ""}{h.contact ? ` · ${h.contact}` : " · no contact left"}</p>
+                  </div>
+                  <form action={setSupportResolvedAction.bind(null, h.id, !h.resolved)}><button className={btnGhost}>{h.resolved ? "Reopen" : "Mark resolved"}</button></form>
                 </Card>
               </li>
             ))}

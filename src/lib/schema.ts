@@ -64,6 +64,10 @@ create table if not exists push_subscriptions (
   created_at timestamptz not null default now()
 );
 create index if not exists push_customer on push_subscriptions(customer_id);
+create table if not exists support_requests (
+  id text primary key, message text not null, contact text, ticket_ref text,
+  created_at timestamptz not null default now(), resolved boolean not null default false
+);
 alter table services add column if not exists max_waiting int;
 alter table services add column if not exists priority_lane boolean not null default false;
 alter table tickets add column if not exists priority text;

@@ -3,7 +3,7 @@
 import { MATCH_RANK, postcodeMatch } from "./postcode";
 import {
   Analytics, BranchAdmin, BranchDetail, BranchResult, Industry, Notification, OrgStatus, OrgSummary, Plan,
-  PRIORITY_REASONS, QueueError, StaffBoard, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
+  PRIORITY_REASONS, QueueError, StaffBoard, SupportInput, SupportRequest, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
 } from "./types";
 
 interface Org { id: string; name: string; industry: Industry; status: OrgStatus; plan: Plan; createdAt: number }
@@ -26,7 +26,7 @@ interface Notif { id: string; customerId: string; ticketId: string; kind: Notifi
 export interface State {
   orgs: Org[]; branches: Branch[]; services: Service[]; counters: Counter[]; tickets: Ticket[];
   seqs: Map<string, number>; events: { ticketId: string; event: string; at: number }[];
-  notifs: Notif[]; audit: { at: number; text: string }[];
+  notifs: Notif[]; audit: { at: number; text: string }[]; support: { id: string; message: string; contact: string | null; ticketRef: string | null; at: number; resolved: boolean }[];
 }
 
 const ACTIVE: TicketStatus[] = ["waiting", "notified", "called", "serving"];
@@ -35,7 +35,7 @@ const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "Africa/L
 const id = () => crypto.randomUUID();
 
 export function buildSeed(): State {
-  const s: State = { orgs: [], branches: [], services: [], counters: [], tickets: [], seqs: new Map(), events: [], notifs: [], audit: [] };
+  const s: State = { orgs: [], branches: [], services: [], counters: [], tickets: [], seqs: new Map(), events: [], notifs: [], audit: [], support: [] };
   const org = (key: string, name: string, industry: Industry) => {
     s.orgs.push({ id: key, name, industry, status: "approved", plan: "pilot", createdAt: Date.now() - 20 * 86400000 });
   };
@@ -504,6 +504,24 @@ export function setTicketPriority(ticketId: string, reason: string | null) {
   t.priority = reason ?? undefined;
   log(s, t.id, reason ? `priority:${reason}` : "priority:cleared");
   promote(s);
+}
+function cleanSupport(i: SupportInput) {
+  const message = i.message.trim();
+  if (message.length < 10) throw new QueueError("message_too_short");
+  return { message: message.slice(0, 1000), contact: i.contact?.trim().slice(0, 120) || null, ticketRef: i.ticketRef?.trim().slice(0, 20) || null };
+}
+export function submitSupport(i: SupportInput) {
+  const c = cleanSupport(i);
+  S().support.push({ id: id(), ...c, at: Date.now(), resolved: false });
+}
+export function listSupport(): SupportRequest[] {
+  return S().support.slice().sort((a, b) => Number(a.resolved) - Number(b.resolved) || b.at - a.at).slice(0, 100)
+    .map((x) => ({ id: x.id, message: x.message, contact: x.contact, ticket_ref: x.ticketRef, created_at: new Date(x.at).toISOString(), resolved: x.resolved }));
+}
+export function setSupportResolved(supportId: string, resolved: boolean) {
+  const r = S().support.find((x) => x.id === supportId);
+  if (!r) throw new QueueError("not_found");
+  r.resolved = resolved;
 }
 export function setQueueLimit(serviceId: string, limit: number | null) {
   if (limit != null && (!Number.isInteger(limit) || limit < 1 || limit > 5000)) throw new QueueError("invalid_input");

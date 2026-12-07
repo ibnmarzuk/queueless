@@ -5,7 +5,7 @@
 import { Pool, type PoolClient } from "pg";
 import {
   Analytics, BranchAdmin, BranchDetail, BranchResult, Industry, Notification, OrgStatus, OrgSummary, Plan,
-  PRIORITY_REASONS, QueueError, StaffBoard, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
+  PRIORITY_REASONS, QueueError, StaffBoard, SupportInput, SupportRequest, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
 } from "./types";
 import { postcodeMatch } from "./postcode";
 import { buildSeed, byRelevance, computeAnalytics, validBranch, type BranchInput, type SearchInput, type Ticket } from "./demo-store";
@@ -575,6 +575,22 @@ export async function setTicketPriority(ticketId: string, reason: string | null)
     await c.query("update tickets set priority=$2 where id=$1", [ticketId, reason]);
     await log(c, ticketId, reason ? `priority:${reason}` : "priority:cleared");
     await promote(c, t.service_id);
+  });
+}
+export async function submitSupport(i: SupportInput) {
+  const message = i.message.trim();
+  if (message.length < 10) throw new QueueError("message_too_short");
+  await db((c) => c.query("insert into support_requests(id,message,contact,ticket_ref) values($1,$2,$3,$4)",
+    [uid(), message.slice(0, 1000), i.contact?.trim().slice(0, 120) || null, i.ticketRef?.trim().slice(0, 20) || null]));
+}
+export async function listSupport(): Promise<SupportRequest[]> {
+  return db(async (c) => (await c.query("select * from support_requests order by resolved, created_at desc limit 100")).rows.map((r) => ({
+    id: r.id, message: r.message, contact: r.contact, ticket_ref: r.ticket_ref, created_at: iso(r.created_at), resolved: r.resolved,
+  })));
+}
+export async function setSupportResolved(supportId: string, resolved: boolean) {
+  await db(async (c) => {
+    if (!(await c.query("update support_requests set resolved=$2 where id=$1", [supportId, resolved])).rowCount) throw new QueueError("not_found");
   });
 }
 export async function setQueueLimit(serviceId: string, limit: number | null) {

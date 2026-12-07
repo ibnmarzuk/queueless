@@ -251,6 +251,24 @@ ok("org role cannot open admin", o.url().includes("/signin"));
   ok("a priority ticket goes ahead of the regular line", after === before + 1 && priPos <= before);
 }
 
+// ── help and support
+{
+  const h = await ctx();
+  await h.goto("/help");
+  await h.getByLabel("How can we help?").fill("short");
+  await h.getByRole("button", { name: "Send message" }).click();
+  ok("a too-short message is refused by the form", h.url().endsWith("/help") && !(await h.getByRole("status").filter({ hasText: /Thank you/ }).count()));
+  await h.getByLabel("How can we help?").fill("My ticket A-014 vanished after I refreshed the page.");
+  await h.getByLabel(/Phone or email/).fill("0800 000 0000");
+  await h.getByRole("button", { name: "Send message" }).click();
+  ok("help message is accepted", await seen(h.getByRole("status").filter({ hasText: /Thank you/ })));
+  const adm = await ctx();
+  await signIn(adm, CODES.admin, "/admin");
+  ok("admin sees the help message", await seen(adm.getByText("My ticket A-014 vanished")));
+  await adm.getByRole("button", { name: "Mark resolved" }).first().click();
+  ok("admin can resolve it", await seen(adm.getByRole("heading", { name: /Help requests \(0 open\)/ })));
+}
+
 // ── responsive: no horizontal overflow, mobile menu, screenshots
 const SHOTS = process.env.SHOTS ?? "/tmp";
 for (const [w, h] of [[360, 740], [768, 1024], [1280, 800]]) {

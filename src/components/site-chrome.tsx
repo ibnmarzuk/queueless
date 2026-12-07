@@ -74,6 +74,7 @@ export function Footer() {
             <li><Link className={col} href="/search">Find a queue</Link></li>
             <li><Link className={col} href="/my-tickets">My tickets</Link></li>
             <li><Link className={col} href="/notifications">Notifications</Link></li>
+            <li><Link className={col} href="/help">Help and support</Link></li>
           </ul>
         </nav>
         <nav aria-label="For organisations" className="space-y-2">

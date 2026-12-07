@@ -53,6 +53,11 @@ export interface BranchDetail extends BranchResult {
   lng?: number | null;
 }
 
+export interface SupportRequest {
+  id: string; message: string; contact: string | null; ticket_ref: string | null; created_at: string; resolved: boolean;
+}
+export type SupportInput = { message: string; contact?: string; ticketRef?: string };
+
 export type Role = "staff" | "org" | "admin";
 export type OrgStatus = "pending" | "approved" | "suspended";
 export type Plan = "pilot" | "starter" | "growth";
@@ -137,6 +142,7 @@ export class QueueError extends Error {
 
 export const ERROR_TEXT: Record<string, string> = {
   priority_not_available: "Priority is not offered for this service.",
+  message_too_short: "Please tell us a little more (at least 10 characters).",
   queue_full: "This queue is full right now. Please try again a little later.",
   already_in_queue: "You already have an active ticket for this service.",
   sign_in_required: "Please sign in to join a queue.",
