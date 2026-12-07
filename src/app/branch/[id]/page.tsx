@@ -51,7 +51,7 @@ export default async function BranchPage({ params }: P) {
                 <h3 className="font-display text-2xl font-bold text-ink">{s.name}</h3>
                 <p className="text-sm text-slate-700"><strong>{s.waiting}</strong> waiting · about <strong>{s.est_wait_minutes} min</strong></p>
               </div>
-              <JoinButton serviceId={s.id} label={`Join ${s.name} queue`} disabled={!b.is_open} />
+              <JoinButton serviceId={s.id} label={`Join ${s.name} queue`} disabled={!b.is_open} priorityLane={s.priority_lane} />
             </li>
           ))}
         </ul>

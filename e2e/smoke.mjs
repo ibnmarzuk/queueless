@@ -224,6 +224,33 @@ ok("org role cannot open admin", o.url().includes("/signin"));
   ok("clearing the limit lets customers join again", c2.url().includes("/ticket/"));
 }
 
+// ── priority lane
+{
+  const ow = await ctx();
+  await signIn(ow, CODES.org, "/org/branches/br-poly");
+  const toggle = ow.getByRole("button", { name: /^Priority line: off/ }).first();
+  await toggle.waitFor();
+  await toggle.click();
+  ok("org can turn the priority line on", await seen(ow.getByRole("button", { name: /^Priority line: on/ })));
+  const pos = async (pg) => Number(await pg.locator("dt:has-text('Position') + dd").first().innerText());
+  const reg = await ctx(); const pri = await ctx(); const none = await ctx();
+  await none.goto("/branch/br-poly");
+  ok("priority choice is offered to customers", await seen(none.getByLabel(/Priority line/)));
+  await reg.goto("/branch/br-poly");
+  await reg.getByRole("button", { name: /^Join/ }).first().click();
+  await reg.waitForURL(/\/ticket\//);
+  const before = await pos(reg);
+  await pri.goto("/branch/br-poly");
+  await pri.getByLabel(/Priority line/).selectOption("elderly");
+  await pri.getByRole("button", { name: /^Join/ }).first().click();
+  await pri.waitForURL(/\/ticket\//);
+  ok("priority ticket shows its badge", await seen(pri.getByText(/Priority · Elderly/)));
+  await reg.reload();
+  const after = await pos(reg);
+  const priPos = await pos(pri);
+  ok("a priority ticket goes ahead of the regular line", after === before + 1 && priPos <= before);
+}
+
 // ── responsive: no horizontal overflow, mobile menu, screenshots
 const SHOTS = process.env.SHOTS ?? "/tmp";
 for (const [w, h] of [[360, 740], [768, 1024], [1280, 800]]) {

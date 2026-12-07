@@ -65,4 +65,6 @@ create table if not exists push_subscriptions (
 );
 create index if not exists push_customer on push_subscriptions(customer_id);
 alter table services add column if not exists max_waiting int;
+alter table services add column if not exists priority_lane boolean not null default false;
+alter table tickets add column if not exists priority text;
 `;

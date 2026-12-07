@@ -5,7 +5,7 @@
 import { Pool, type PoolClient } from "pg";
 import {
   Analytics, BranchAdmin, BranchDetail, BranchResult, Industry, Notification, OrgStatus, OrgSummary, Plan,
-  QueueError, StaffBoard, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
+  PRIORITY_REASONS, QueueError, StaffBoard, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
 } from "./types";
 import { postcodeMatch } from "./postcode";
 import { buildSeed, byRelevance, computeAnalytics, validBranch, type BranchInput, type SearchInput, type Ticket } from "./demo-store";
@@ -156,7 +156,7 @@ const toT = (r: any): Ticket => ({
   walkInName: r.walk_in_name ?? undefined, date: r.date, seq: r.seq, number: r.number, status: r.status, source: r.source,
   counterId: r.counter_id ?? undefined, createdAt: ms(r.created_at)!, calledAt: ms(r.called_at), servingAt: ms(r.serving_at),
   finishedAt: ms(r.finished_at), checkedInAt: ms(r.checked_in_at), rating: r.rating ?? undefined, comment: r.comment ?? undefined,
-  sample: r.sample,
+  sample: r.sample, priority: r.priority ?? undefined,
 });
 
 const haversine = (a: number, b: number, c: number, d: number) => {
@@ -185,7 +185,7 @@ async function audit(c: Db, text: string) {
 // The first two people in each queue are told they are nearly up (status "notified").
 async function promote(c: Db, serviceId: string) {
   const { rows } = await c.query(
-    `select * from tickets where service_id=$1 and date=$2 and status in ${QUEUED} order by seq for update`,
+    `select * from tickets where service_id=$1 and date=$2 and status in ${QUEUED} order by (priority is not null) desc, seq for update`,
     [serviceId, today()],
   );
   for (let i = 0; i < rows.length; i++) {
@@ -255,7 +255,7 @@ export async function getBranch(branchId: string): Promise<BranchDetail | null> 
       lat: b.lat ?? null, lng: b.lng ?? null,
       hours: b.open_at === "00:00" && b.close_at === "23:59" && b.days.length === 7 ? "24 hours, every day" : `${b.open_at}–${b.close_at}`,
       services: sv.rows.map((x) => ({
-        id: x.id, name: x.name, prefix: x.prefix, waiting: x.waiting, est_wait_minutes: Math.ceil((x.waiting * x.avg) / counters),
+        id: x.id, name: x.name, prefix: x.prefix, waiting: x.waiting, est_wait_minutes: Math.ceil((x.waiting * x.avg) / counters), priority_lane: !!x.priority_lane,
       })),
     };
   });
@@ -271,11 +271,12 @@ export async function getService(serviceId: string) {
 }
 
 // ───────────── queue engine ─────────────
-export async function joinQueue(serviceId: string, source: TicketSource, customerId?: string, walkInName?: string): Promise<Ticket> {
+export async function joinQueue(serviceId: string, source: TicketSource, customerId?: string, walkInName?: string, priority?: string): Promise<Ticket> {
   return tx(async (c) => {
     const sv = (await c.query("select s.*, b.name bname, o.status ostatus from services s join branches b on b.id=s.branch_id join organisations o on o.id=b.org_id where s.id=$1", [serviceId])).rows[0];
     if (!sv) throw new QueueError("service_unavailable");
     if (sv.ostatus !== "approved") throw new QueueError("organisation_unavailable");
+    if (priority && (!sv.priority_lane || !PRIORITY_REASONS.some((r) => r.value === priority))) throw new QueueError("priority_not_available");
     if (source === "walk_in") {
       if (!walkInName?.trim()) throw new QueueError("walk_in_name_required");
     } else {
@@ -295,10 +296,10 @@ export async function joinQueue(serviceId: string, source: TicketSource, custome
     let row;
     try {
       row = (await c.query(
-        `insert into tickets(id,service_id,branch_id,customer_id,walk_in_name,date,seq,number,status,source)
-         values($1,$2,$3,$4,$5,$6,$7,$8,'waiting',$9) returning *`,
+        `insert into tickets(id,service_id,branch_id,customer_id,walk_in_name,date,seq,number,status,source,priority)
+         values($1,$2,$3,$4,$5,$6,$7,$8,'waiting',$9,$10) returning *`,
         [uid(), serviceId, sv.branch_id, source === "walk_in" ? null : customerId, walkInName?.trim() || null, date, seq,
-          `${sv.prefix}-${String(seq).padStart(3, "0")}`, source],
+          `${sv.prefix}-${String(seq).padStart(3, "0")}`, source, priority || null],
       )).rows[0];
     } catch (e: any) {
       if (e?.code === "23505") throw new QueueError("already_in_queue");
@@ -323,8 +324,13 @@ export async function ticketView(ticketId: string, viewer?: { customerId?: strin
     if (!r) return null;
     if (!viewer?.staff && r.customer_id !== viewer?.customerId) return null;
     const queued = r.status === "waiting" || r.status === "notified";
+    // Queue order is priority first, then arrival; so "ahead" counts priority tickets plus (for non-priority) earlier arrivals.
     const ahead = queued
-      ? (await c.query(`select count(*)::int n from tickets where service_id=$1 and date=$2 and status in ${QUEUED} and seq<$3`, [r.service_id, r.date, r.seq])).rows[0].n as number
+      ? (await c.query(
+        `select count(*)::int n from tickets where service_id=$1 and date=$2 and status in ${QUEUED} and id<>$4
+         and (case when $5::boolean then priority is not null and seq<$3 else priority is not null or seq<$3 end)`,
+        [r.service_id, r.date, r.seq, r.id, r.priority != null],
+      )).rows[0].n as number
       : null;
     const counters = Math.max((await c.query("select count(*)::int n from counters where branch_id=$1", [r.branch_id])).rows[0].n, 1);
     return {
@@ -332,7 +338,7 @@ export async function ticketView(ticketId: string, viewer?: { customerId?: strin
       queue_position: ahead == null ? null : ahead + 1, ahead,
       est_wait_minutes: ahead == null ? null : Math.ceil((ahead * r.avg) / counters),
       service_name: r.sname, branch_name: r.bname, organisation_name: r.oname, counter_name: r.kname ?? null,
-      created_at: iso(r.created_at), checked_in: !!r.checked_in_at, rated: r.rating != null,
+      created_at: iso(r.created_at), checked_in: !!r.checked_in_at, rated: r.rating != null, priority: r.priority ?? null,
     };
   });
 }
@@ -345,7 +351,7 @@ export async function callNext(branchId: string, counterId: string, serviceId: s
     if (busy.rowCount) throw new QueueError("counter_busy");
     const next = (await c.query(
       `select * from tickets where service_id=$1 and branch_id=$2 and date=$3 and status in ${QUEUED}
-       order by seq limit 1 for update skip locked`,
+       order by (priority is not null) desc, seq limit 1 for update skip locked`,
       [serviceId, branchId, today()],
     )).rows[0];
     if (!next) throw new QueueError("queue_empty");
@@ -407,7 +413,7 @@ export async function staffBoard(branchId: string): Promise<StaffBoard | null> {
     .filter((r) => ["waiting", "notified", "called", "serving", "skipped", "no_show"].includes(r.status))
     .map((r) => ({
       id: r.id, ticket_number: r.number, status: r.status, name: r.walk_in_name ?? "Customer (app)", source: r.source,
-      checked_in: !!r.checked_in_at, counter_name: r.kname ?? null, created_at: iso(r.created_at),
+      checked_in: !!r.checked_in_at, counter_name: r.kname ?? null, created_at: iso(r.created_at), priority: r.priority ?? null,
     }));
   const counters = await Promise.all(ctrs.rows.map(async (k) => {
     const active = rows.find((r) => r.counter_id === k.id && ["called", "serving"].includes(r.status));
@@ -508,7 +514,7 @@ async function branchAdmins(c: Db, where: string, param: string): Promise<(Branc
     id: b.id, orgId: b.org_id, name: b.name, state: b.state, city: b.city, lga: b.lga ?? null, neighbourhood: b.neighbourhood ?? null,
     street: b.street, postcode: b.postcode ?? null, lat: b.lat ?? null, lng: b.lng ?? null, phone: null,
     open: b.open_at, close: b.close_at, days: b.days,
-    services: sv.rows.filter((x) => x.branch_id === b.id).map((x) => ({ id: x.id, name: x.name, prefix: x.prefix, avg: x.avg, active: !x.hidden, max_waiting: x.max_waiting ?? null })),
+    services: sv.rows.filter((x) => x.branch_id === b.id).map((x) => ({ id: x.id, name: x.name, prefix: x.prefix, avg: x.avg, active: !x.hidden, max_waiting: x.max_waiting ?? null, priority_lane: !!x.priority_lane })),
     counters: ct.rows.filter((x) => x.branch_id === b.id).map((x) => ({ id: x.id, name: x.name })),
   }));
 }
@@ -553,6 +559,22 @@ export async function addService(branchId: string, name: string, prefix: string,
     if (!name.trim() || !/^[A-Z]$/.test(p) || !Number.isInteger(avg) || avg < 1 || avg > 240) throw new QueueError("invalid_input");
     if ((await c.query("select 1 from services where branch_id=$1 and prefix=$2", [branchId, p])).rowCount) throw new QueueError("invalid_input");
     await c.query("insert into services(id,branch_id,name,prefix,avg) values($1,$2,$3,$4,$5)", [uid(), branchId, name.trim(), p, avg]);
+  });
+}
+export async function setPriorityLane(serviceId: string, on: boolean) {
+  await db(async (c) => {
+    if (!(await c.query("update services set priority_lane=$2 where id=$1", [serviceId, on])).rowCount) throw new QueueError("not_found");
+  });
+}
+/** Staff verify a customer's claim: grant a reason, or clear it (null) to send them back to their arrival position. */
+export async function setTicketPriority(ticketId: string, reason: string | null) {
+  if (reason && !PRIORITY_REASONS.some((r) => r.value === reason)) throw new QueueError("invalid_input");
+  await tx(async (c) => {
+    const t = (await c.query(`select * from tickets where id=$1 and status in ${QUEUED} for update`, [ticketId])).rows[0];
+    if (!t) throw new QueueError("not_waiting");
+    await c.query("update tickets set priority=$2 where id=$1", [ticketId, reason]);
+    await log(c, ticketId, reason ? `priority:${reason}` : "priority:cleared");
+    await promote(c, t.service_id);
   });
 }
 export async function setQueueLimit(serviceId: string, limit: number | null) {

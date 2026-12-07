@@ -5,7 +5,7 @@ import { AddCounterForm, AddServiceForm, BranchForm } from "@/components/org-for
 import { Card, Page, PageHeader, btnGhost } from "@/components/ui";
 import { getBranchAdmin } from "@/lib/store";
 import { assertBranch, requireRole } from "@/lib/session";
-import { setQueueLimitAction, toggleServiceAction } from "@/app/actions";
+import { setPriorityLaneAction, setQueueLimitAction, toggleServiceAction } from "@/app/actions";
 
 export const metadata: Metadata = { title: "Manage branch" };
 export const dynamic = "force-dynamic";
@@ -30,6 +30,10 @@ export default async function BranchAdminPage({ params }: { params: Promise<{ id
                 <li key={s.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl bg-paper px-3 py-2">
                   <span><span className="font-semibold text-slate-900">{s.prefix} · {s.name}</span><span className="block text-xs text-slate-700">avg {s.avg} min · {s.active ? "visible to customers" : "hidden"}</span></span>
                   <form action={toggleServiceAction.bind(null, b.id, s.id, !s.active)}><button className={btnGhost}>{s.active ? "Hide" : "Show"}<span className="sr-only"> {s.name}</span></button></form>
+                  <form action={setPriorityLaneAction.bind(null, b.id, s.id, !s.priority_lane)} className="basis-full">
+                    <button className={btnGhost} aria-pressed={s.priority_lane}>{s.priority_lane ? "Priority line: on" : "Priority line: off"}<span className="sr-only"> for {s.name}. Press to turn {s.priority_lane ? "off" : "on"}</span></button>
+                    <span className="ml-2 text-xs text-slate-700">Elderly, pregnant, disabled or urgent customers go ahead of the regular line.</span>
+                  </form>
                   <form action={setQueueLimitAction.bind(null, b.id, s.id)} className="flex basis-full items-center gap-2">
                     <label htmlFor={`lim-${s.id}`} className="text-xs text-slate-700">Stop remote joining at</label>
                     <input id={`lim-${s.id}`} name="limit" type="number" min={1} max={5000} defaultValue={s.max_waiting ?? ""} placeholder="no limit" className="min-h-9 w-24 rounded-xl border border-black/10 bg-white px-2 text-sm" />

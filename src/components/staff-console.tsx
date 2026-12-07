@@ -1,8 +1,8 @@
 "use client";
 import { useActionState, useEffect, useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
-import { callNextAction, staffTicketAction, walkInAction, type FormState } from "@/app/actions";
-import type { StaffBoard, TicketAction } from "@/lib/types";
+import { callNextAction, setTicketPriorityAction, staffTicketAction, walkInAction, type FormState } from "@/app/actions";
+import { PRIORITY_REASONS, priorityLabel, type StaffBoard, type TicketAction } from "@/lib/types";
 import { btnGhost, btnPrimary, inputCls, StatusBadge } from "./ui";
 
 export function StaffConsole({ board, branchId }: { board: StaffBoard; branchId: string }) {
@@ -80,6 +80,13 @@ export function StaffConsole({ board, branchId }: { board: StaffBoard; branchId:
             <label htmlFor="name" className="sr-only">Customer name</label>
             <input id="name" name="name" required placeholder="Customer name" className={inputCls} autoComplete="off" />
           </div>
+          <div>
+            <label htmlFor="wprio" className="sr-only">Priority</label>
+            <select id="wprio" name="priority" defaultValue="" className={inputCls}>
+              <option value="">Regular line</option>
+              {PRIORITY_REASONS.map((r) => <option key={r.value} value={r.value}>Priority: {r.label}</option>)}
+            </select>
+          </div>
           <button className={btnPrimary} disabled={walkPending} type="submit">Add to queue</button>
         </form>
         <p role="status" className="mt-2 min-h-5 text-sm font-medium">
@@ -94,10 +101,11 @@ export function StaffConsole({ board, branchId }: { board: StaffBoard; branchId:
           <ul className="mt-3 space-y-2">
             {board.tickets.map((t) => (
               <li key={t.id} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-black/5 bg-white p-3">
-                <span className="font-semibold text-slate-900">{t.ticket_number} <span className="font-normal text-slate-700">· {t.name}{t.source === "walk_in" ? " (walk-in)" : ""}</span>{t.checked_in && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-900">Arrived</span>}</span>
+                <span className="font-semibold text-slate-900">{t.ticket_number} <span className="font-normal text-slate-700">· {t.name}{t.source === "walk_in" ? " (walk-in)" : ""}</span>{t.priority && <span className="ml-2 rounded-full bg-lime-accent px-2 py-0.5 text-xs font-bold text-ink">Priority · {priorityLabel(t.priority)}</span>}{t.checked_in && <span className="ml-2 rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-semibold text-emerald-900">Arrived</span>}</span>
                 <span className="flex items-center gap-2">
                   <StatusBadge status={t.status} />
                   {(t.status === "skipped" || t.status === "no_show") && <button className={btnGhost} disabled={pending} onClick={() => act(t.id, "recall")}>Recall</button>}
+                  {(t.status === "waiting" || t.status === "notified") && t.priority && <button className={btnGhost} disabled={pending} onClick={() => run(() => setTicketPriorityAction(t.id, null))}>Remove priority</button>}
                   {t.status === "waiting" && <button className={btnGhost} disabled={pending} onClick={() => act(t.id, "skip")}>Skip</button>}
                 </span>
               </li>
