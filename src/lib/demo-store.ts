@@ -3,7 +3,7 @@
 import { MATCH_RANK, postcodeMatch } from "./postcode";
 import {
   Analytics, BranchAdmin, BranchDetail, BranchResult, Industry, Notification, OrgStatus, OrgSummary, Plan,
-  QueueError, StaffBoard, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
+  PRIORITY_REASONS, QueueError, StaffBoard, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
 } from "./types";
 
 interface Org { id: string; name: string; industry: Industry; status: OrgStatus; plan: Plan; createdAt: number }
@@ -12,14 +12,16 @@ interface Branch {
   neighbourhood?: string; street: string; postcode?: string; lat?: number; lng?: number;
   open: string; close: string; days: number[];
 }
-export interface Service { id: string; branchId: string; name: string; prefix: string; avg: number; hidden?: boolean; maxWaiting?: number }
+export interface Service { id: string; branchId: string; name: string; prefix: string; avg: number; hidden?: boolean; maxWaiting?: number; priorityLane?: boolean }
 interface Counter { id: string; branchId: string; name: string }
 export interface Ticket {
   id: string; serviceId: string; branchId: string; customerId?: string; walkInName?: string;
   date: string; seq: number; number: string; status: TicketStatus; source: TicketSource;
   counterId?: string; createdAt: number; calledAt?: number; servingAt?: number; finishedAt?: number;
-  checkedInAt?: number; rating?: number; comment?: string; sample?: boolean;
+  checkedInAt?: number; rating?: number; comment?: string; sample?: boolean; priority?: string;
 }
+// Queue order: priority tickets first, then by arrival.
+const qOrder = (a: Ticket, b: Ticket) => (b.priority ? 1 : 0) - (a.priority ? 1 : 0) || a.seq - b.seq;
 interface Notif { id: string; customerId: string; ticketId: string; kind: Notification["kind"]; text: string; at: number; read: boolean }
 export interface State {
   orgs: Org[]; branches: Branch[]; services: Service[]; counters: Counter[]; tickets: Ticket[];
@@ -187,7 +189,7 @@ export function getBranch(branchId: string): BranchDetail | null {
     hours: b.open === "00:00" && b.close === "23:59" && b.days.length === 7 ? "24 hours, every day" : `${b.open}–${b.close}`,
     services: s.services.filter((x) => x.branchId === b.id && !x.hidden).map((x) => {
       const waiting = s.tickets.filter((t) => t.serviceId === x.id && t.date === today() && QUEUED.includes(t.status)).length;
-      return { id: x.id, name: x.name, prefix: x.prefix, waiting, est_wait_minutes: Math.ceil((waiting * x.avg) / counters) };
+      return { id: x.id, name: x.name, prefix: x.prefix, waiting, est_wait_minutes: Math.ceil((waiting * x.avg) / counters), priority_lane: !!x.priorityLane };
     }),
   };
 }
@@ -213,7 +215,7 @@ function promote(s: State) {
   for (const serviceId of keys) {
     const line = s.tickets
       .filter((t) => t.serviceId === serviceId && t.date === today() && QUEUED.includes(t.status))
-      .sort((a, b) => a.seq - b.seq);
+      .sort(qOrder);
     line.forEach((t, i) => {
       if (i < 2 && t.status === "waiting") {
         t.status = "notified";
@@ -223,7 +225,7 @@ function promote(s: State) {
   }
 }
 
-export function joinQueue(serviceId: string, source: TicketSource, customerId?: string, walkInName?: string): Ticket {
+export function joinQueue(serviceId: string, source: TicketSource, customerId?: string, walkInName?: string, priority?: string): Ticket {
   const s = S();
   const sv = s.services.find((x) => x.id === serviceId);
   if (!sv) throw new QueueError("service_unavailable");
@@ -238,13 +240,14 @@ export function joinQueue(serviceId: string, source: TicketSource, customerId?: 
     if (sv.maxWaiting != null && s.tickets.filter((t) => t.serviceId === serviceId && t.date === today() && QUEUED.includes(t.status)).length >= sv.maxWaiting)
       throw new QueueError("queue_full");
   }
+  if (priority && (!sv.priorityLane || !PRIORITY_REASONS.some((r) => r.value === priority))) throw new QueueError("priority_not_available");
   const key = `${serviceId}|${today()}`;
   const seq = (s.seqs.get(key) ?? 0) + 1;
   s.seqs.set(key, seq);
   const t: Ticket = {
     id: id(), serviceId, branchId: b.id, customerId: source === "walk_in" ? undefined : customerId,
     walkInName: walkInName?.trim() || undefined, date: today(), seq, number: `${sv.prefix}-${String(seq).padStart(3, "0")}`,
-    status: "waiting", source, createdAt: Date.now(),
+    status: "waiting", source, createdAt: Date.now(), priority: priority || undefined,
   };
   s.tickets.push(t);
   log(s, t.id, `joined:${source}`);
@@ -263,7 +266,7 @@ export function ticketView(ticketId: string, viewer?: { customerId?: string; sta
   const o = s.orgs.find((x) => x.id === b.orgId)!;
   const queued = QUEUED.includes(t.status);
   const ahead = queued
-    ? s.tickets.filter((x) => x.serviceId === t.serviceId && x.date === t.date && QUEUED.includes(x.status) && x.seq < t.seq).length
+    ? s.tickets.filter((x) => x.serviceId === t.serviceId && x.date === t.date && QUEUED.includes(x.status) && x.id !== t.id && qOrder(x, t) < 0).length
     : null;
   const counters = Math.max(s.counters.filter((c) => c.branchId === b.id).length, 1);
   return {
@@ -273,7 +276,7 @@ export function ticketView(ticketId: string, viewer?: { customerId?: string; sta
     service_name: sv.name, branch_name: b.name, organisation_name: o.name,
     counter_name: s.counters.find((c) => c.id === t.counterId)?.name ?? null,
     created_at: new Date(t.createdAt).toISOString(),
-    checked_in: !!t.checkedInAt, rated: t.rating != null,
+    checked_in: !!t.checkedInAt, rated: t.rating != null, priority: t.priority ?? null,
   };
 }
 
@@ -284,7 +287,7 @@ export function callNext(branchId: string, counterId: string, serviceId: string)
   if (s.tickets.some((t) => t.counterId === c.id && ["called", "serving"].includes(t.status))) throw new QueueError("counter_busy");
   const next = s.tickets
     .filter((t) => t.serviceId === serviceId && t.branchId === branchId && t.date === today() && QUEUED.includes(t.status))
-    .sort((a, b) => a.seq - b.seq)[0];
+    .sort(qOrder)[0];
   if (!next) throw new QueueError("queue_empty");
   next.status = "called";
   next.counterId = c.id;
@@ -333,7 +336,7 @@ export function staffBoard(branchId: string): StaffBoard | null {
     .sort((a, c) => a.seq - c.seq)
     .map((t) => ({
       id: t.id, ticket_number: t.number, status: t.status, name: t.walkInName ?? "Customer (app)", source: t.source,
-      checked_in: !!t.checkedInAt,
+      checked_in: !!t.checkedInAt, priority: t.priority ?? null,
       counter_name: s.counters.find((c) => c.id === t.counterId)?.name ?? null, created_at: new Date(t.createdAt).toISOString(),
     }));
   return {
@@ -439,7 +442,7 @@ function branchAdmin(s: State, b: Branch): BranchAdmin {
     id: b.id, name: b.name, state: b.state, city: b.city, lga: b.lga ?? null, neighbourhood: b.neighbourhood ?? null,
     street: b.street, postcode: b.postcode ?? null, lat: b.lat ?? null, lng: b.lng ?? null, phone: null,
     open: b.open, close: b.close, days: b.days,
-    services: s.services.filter((x) => x.branchId === b.id).map((x) => ({ id: x.id, name: x.name, prefix: x.prefix, avg: x.avg, active: !x.hidden, max_waiting: x.maxWaiting ?? null })),
+    services: s.services.filter((x) => x.branchId === b.id).map((x) => ({ id: x.id, name: x.name, prefix: x.prefix, avg: x.avg, active: !x.hidden, max_waiting: x.maxWaiting ?? null, priority_lane: !!x.priorityLane })),
     counters: s.counters.filter((c) => c.branchId === b.id).map((c) => ({ id: c.id, name: c.name })),
   };
 }
@@ -485,6 +488,22 @@ export function addService(branchId: string, name: string, prefix: string, avg: 
   if (!name.trim() || !/^[A-Z]$/.test(p) || !Number.isInteger(avg) || avg < 1 || avg > 240) throw new QueueError("invalid_input");
   if (s.services.some((x) => x.branchId === branchId && x.prefix === p)) throw new QueueError("invalid_input");
   s.services.push({ id: id(), branchId, name: name.trim(), prefix: p, avg });
+}
+export function setPriorityLane(serviceId: string, on: boolean) {
+  const sv = S().services.find((x) => x.id === serviceId);
+  if (!sv) throw new QueueError("not_found");
+  sv.priorityLane = on;
+}
+/** Staff verify a customer's claim: grant a reason, or clear it (null) to send them back to their arrival position. */
+export function setTicketPriority(ticketId: string, reason: string | null) {
+  const s = S();
+  const t = s.tickets.find((x) => x.id === ticketId);
+  if (!t) throw new QueueError("not_found");
+  if (!QUEUED.includes(t.status)) throw new QueueError("not_waiting");
+  if (reason && !PRIORITY_REASONS.some((r) => r.value === reason)) throw new QueueError("invalid_input");
+  t.priority = reason ?? undefined;
+  log(s, t.id, reason ? `priority:${reason}` : "priority:cleared");
+  promote(s);
 }
 export function setQueueLimit(serviceId: string, limit: number | null) {
   if (limit != null && (!Number.isInteger(limit) || limit < 1 || limit > 5000)) throw new QueueError("invalid_input");

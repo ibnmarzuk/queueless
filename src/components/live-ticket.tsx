@@ -2,7 +2,7 @@
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import { QRCodeSVG } from "qrcode.react";
 import { cancelAction, checkInAction, feedbackAction, type FormState } from "@/app/actions";
-import type { TicketView } from "@/lib/types";
+import { priorityLabel, type TicketView } from "@/lib/types";
 import { AlertsToggle } from "./alerts";
 import { btnGhost, btnPrimary, inputCls, StatusBadge } from "./ui";
 
@@ -60,6 +60,7 @@ export function LiveTicket({ initial }: { initial: TicketView }) {
         <p className="text-sm text-slate-700">Your number</p>
         <p id="tk" className="font-display tnum text-7xl font-extrabold tracking-tight text-ink">{t.ticket_number}</p>
         <StatusBadge status={t.status} />
+        {t.priority && <p className="mx-auto w-fit rounded-full bg-lime-accent px-3 py-1 text-xs font-bold text-ink">Priority · {priorityLabel(t.priority)}</p>}
         <h1 className="text-2xl font-bold text-ink" aria-live="polite">{HEADLINE[t.status]}</h1>
         {t.status === "called" && <p className="rounded-2xl bg-lime-accent p-3 font-semibold text-ink">Please go to {t.counter_name ?? "the counter"} now.</p>}
         {(t.status === "waiting" || t.status === "notified") && (

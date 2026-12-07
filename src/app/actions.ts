@@ -30,7 +30,7 @@ async function guard(min: "staff" | "org" | "admin") {
 }
 
 // ───────── customers ─────────
-export async function joinAction(serviceId: string, source: TicketSource): Promise<FormState> {
+export async function joinAction(serviceId: string, source: TicketSource, _p?: FormState, form?: FormData): Promise<FormState> {
   if (await tooMany("join", 12, 10 * 60_000)) return { error: SLOW_DOWN };
   const jar = await cookies();
   let cid = await getCustomerId();
@@ -40,7 +40,7 @@ export async function joinAction(serviceId: string, source: TicketSource): Promi
   }
   let id: string;
   try {
-    id = (await store.joinQueue(serviceId, source === "walk_in" ? "remote" : source, cid)).id;
+    id = (await store.joinQueue(serviceId, source === "walk_in" ? "remote" : source, cid, undefined, (form && str(form, "priority")) || undefined)).id;
   } catch (e) {
     return { error: errorText(e) };
   }
@@ -180,12 +180,24 @@ export async function staffTicketAction(ticketId: string, action: TicketAction):
   }
 }
 
+export async function setTicketPriorityAction(ticketId: string, reason: string | null): Promise<FormState> {
+  try {
+    await guard("staff");
+    await assertTicket(ticketId);
+    await store.setTicketPriority(ticketId, reason);
+    revalidatePath("/staff");
+    return {};
+  } catch (e) {
+    return { error: errorText(e) };
+  }
+}
+
 export async function walkInAction(serviceId: string, _p: FormState, form: FormData): Promise<FormState> {
   try {
     await guard("staff");
     await assertService(serviceId);
     const name = str(form, "name");
-    const t = await store.joinQueue(serviceId, "walk_in", undefined, name);
+    const t = await store.joinQueue(serviceId, "walk_in", undefined, name, str(form, "priority") || undefined);
     revalidatePath("/staff");
     return { ok: `Registered ${name} as ${t.number}` };
   } catch (e) {
@@ -257,6 +269,14 @@ export async function setQueueLimitAction(branchId: string, serviceId: string, f
   await assertService(serviceId);
   const raw = str(form, "limit");
   try { await store.setQueueLimit(serviceId, raw === "" ? null : Number(raw)); } catch { /* invalid input: leave the limit unchanged */ }
+  revalidatePath(`/org/branches/${branchId}`);
+}
+
+export async function setPriorityLaneAction(branchId: string, serviceId: string, on: boolean) {
+  await requireRole("org", `/org/branches/${branchId}`);
+  await assertBranch(branchId);
+  await assertService(serviceId);
+  await store.setPriorityLane(serviceId, on);
   revalidatePath(`/org/branches/${branchId}`);
 }
 

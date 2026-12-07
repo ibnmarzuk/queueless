@@ -4,6 +4,14 @@ export type TicketStatus =
 export type TicketSource = "remote" | "qr" | "walk_in";
 export type TicketAction = "serving" | "served" | "skip" | "no_show" | "recall" | "cancel";
 
+export const PRIORITY_REASONS: { value: string; label: string }[] = [
+  { value: "elderly", label: "Elderly (65 or older)" },
+  { value: "pregnant", label: "Pregnant" },
+  { value: "disability", label: "Person with a disability" },
+  { value: "urgent", label: "Urgent need" },
+];
+export const priorityLabel = (v: string | null | undefined) => PRIORITY_REASONS.find((r) => r.value === v)?.label ?? null;
+
 export const INDUSTRIES: { value: Industry; label: string }[] = [
   { value: "healthcare", label: "Hospitals & clinics" },
   { value: "banking", label: "Banks" },
@@ -35,6 +43,7 @@ export interface ServiceInfo {
   prefix: string;
   waiting: number;
   est_wait_minutes: number;
+  priority_lane?: boolean;
 }
 
 export interface BranchDetail extends BranchResult {
@@ -74,7 +83,7 @@ export interface BranchAdmin {
   id: string; name: string; state: string; city: string; lga: string | null; neighbourhood: string | null;
   street: string; postcode: string | null; lat: number | null; lng: number | null; phone: string | null;
   open: string; close: string; days: number[];
-  services: { id: string; name: string; prefix: string; avg: number; active: boolean; max_waiting: number | null }[];
+  services: { id: string; name: string; prefix: string; avg: number; active: boolean; max_waiting: number | null; priority_lane: boolean }[];
   counters: { id: string; name: string }[];
 }
 
@@ -96,6 +105,7 @@ export interface TicketView {
   created_at: string;
   checked_in: boolean;
   rated: boolean;
+  priority: string | null;
 }
 
 export interface StaffTicket {
@@ -107,6 +117,7 @@ export interface StaffTicket {
   source: TicketSource;
   counter_name: string | null;
   created_at: string;
+  priority: string | null;
 }
 
 export interface StaffBoard {
@@ -125,6 +136,7 @@ export class QueueError extends Error {
 }
 
 export const ERROR_TEXT: Record<string, string> = {
+  priority_not_available: "Priority is not offered for this service.",
   queue_full: "This queue is full right now. Please try again a little later.",
   already_in_queue: "You already have an active ticket for this service.",
   sign_in_required: "Please sign in to join a queue.",
