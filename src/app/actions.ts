@@ -6,6 +6,7 @@ import { revalidatePath } from "next/cache";
 import * as store from "@/lib/store";
 import { assertBranch, assertOrg, assertService, assertTicket, currentUser, getCustomerId, hasRole, liveAuth, requireRole, roleCookie, roleFromCode, SESSION_MAX_AGE, sessionCookie } from "@/lib/session";
 import * as auth from "@/lib/pg-auth";
+import { SLOW_DOWN, tooMany } from "@/lib/ratelimit";
 import { errorText, Industry, INDUSTRIES, OrgStatus, Plan, QueueError, TicketAction, TicketSource } from "@/lib/types";
 
 export interface FormState { error?: string; ok?: string; values?: Record<string, string | string[]> }
@@ -30,6 +31,7 @@ async function guard(min: "staff" | "org" | "admin") {
 
 // ───────── customers ─────────
 export async function joinAction(serviceId: string, source: TicketSource): Promise<FormState> {
+  if (await tooMany("join", 12, 10 * 60_000)) return { error: SLOW_DOWN };
   const jar = await cookies();
   let cid = await getCustomerId();
   if (!cid) {
@@ -193,6 +195,7 @@ export async function walkInAction(serviceId: string, _p: FormState, form: FormD
 
 // ───────── organisations ─────────
 export async function registerBusinessAction(_p: FormState, form: FormData): Promise<FormState> {
+  if (await tooMany("register", 3, 60 * 60_000)) return { error: SLOW_DOWN, values: snapshot(form) };
   const name = str(form, "name");
   const industry = str(form, "industry") as Industry;
   const city = str(form, "city");
