@@ -25,7 +25,8 @@ Working MVP against the PRD, running on an **in-memory demo backend** (`src/lib/
 | Appointment-based queues | Not started |
 | Remote-joining rule: organisations can stop remote joins once a service has N people waiting | Built |
 | Map on each branch page (Google Maps embed + directions link, no API key) | Built |
-| University clearance workflow, support requests, PostGIS | Not started |
+| Help and support: public /help form, admin inbox with resolve | Built |
+| University clearance workflow, PostGIS | Not started |
 
 ## Run it
 

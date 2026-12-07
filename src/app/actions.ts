@@ -272,6 +272,22 @@ export async function setQueueLimitAction(branchId: string, serviceId: string, f
   revalidatePath(`/org/branches/${branchId}`);
 }
 
+export async function submitSupportAction(_p: FormState, form: FormData): Promise<FormState> {
+  if (await tooMany("support", 3, 30 * 60_000)) return { error: SLOW_DOWN, values: snapshot(form) };
+  try {
+    await store.submitSupport({ message: str(form, "message"), contact: str(form, "contact"), ticketRef: str(form, "ticket") });
+  } catch (e) {
+    return { error: errorText(e), values: snapshot(form) };
+  }
+  return { ok: "Thank you. We have your message and will follow up if you left a way to reach you." };
+}
+
+export async function setSupportResolvedAction(supportId: string, resolved: boolean) {
+  await requireRole("admin", "/admin");
+  await store.setSupportResolved(supportId, resolved);
+  revalidatePath("/admin");
+}
+
 export async function setPriorityLaneAction(branchId: string, serviceId: string, on: boolean) {
   await requireRole("org", `/org/branches/${branchId}`);
   await assertBranch(branchId);
