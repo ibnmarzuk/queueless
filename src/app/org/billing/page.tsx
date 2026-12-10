@@ -1,10 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Card, Page, PageHeader, btnGhost, btnPrimary } from "@/components/ui";
-import { PAID_PLANS, PLAN_INFO, billingMode, money } from "@/lib/billing";
-import { getBilling, getOrganisation, listOrganisations } from "@/lib/store";
+import { PAID_PLANS, PLAN_INFO, PLATFORM_FEE_PERCENT, billingMode, money } from "@/lib/billing";
+import { getBilling, getConnect, getOrganisation, listOrganisations } from "@/lib/store";
 import { currentUser, requireRole } from "@/lib/session";
-import { openPortalAction, startCheckoutAction } from "@/app/actions";
+import { openPortalAction, refreshPayoutStatus, startCheckoutAction, startPayoutSetupAction } from "@/app/actions";
 
 export const metadata: Metadata = { title: "Plan and billing" };
 export const dynamic = "force-dynamic";
@@ -18,16 +18,20 @@ const STATUS: Record<string, { label: string; cls: string }> = {
 const ERRORS: Record<string, string> = {
   unavailable: "Billing is not switched on yet.",
   checkout: "We could not start the payment page. Nothing was charged. Please try again.",
+  connect: "We could not set up payouts. Nothing was changed. Please try again.",
+  connect_first: "Set up payouts before you charge an online fee.",
   portal: "We could not open the billing portal. Please try again.",
 };
 
-export default async function Billing({ searchParams }: { searchParams: Promise<{ org?: string; paid?: string; error?: string }> }) {
+export default async function Billing({ searchParams }: { searchParams: Promise<{ org?: string; paid?: string; error?: string; connect?: string }> }) {
   await requireRole("org", "/org/billing");
   const sp = await searchParams;
   const me = await currentUser();
   const orgs = await listOrganisations();
   const org = me && me.role === "org" ? (await getOrganisation(me.orgId ?? ""))! : (await getOrganisation(sp.org ?? "")) ?? (await getOrganisation("org-adeyemi")) ?? orgs[0];
+  if (sp.connect === "return") await refreshPayoutStatus(org.id);
   const b = await getBilling(org.id);
+  const c = await getConnect(org.id);
   const mode = billingMode();
   const st = STATUS[b.status];
   const renews = b.renews_at ? new Date(b.renews_at).toLocaleDateString("en-NG", { day: "numeric", month: "long", year: "numeric" }) : null;
@@ -72,6 +76,15 @@ export default async function Billing({ searchParams }: { searchParams: Promise<
           );
         })}
       </div>
+      <Card className="mt-8 space-y-3">
+        <h2 className="font-display text-2xl font-bold text-ink">Get paid by customers</h2>
+        <p className="text-sm text-slate-700">Connect a payout account to charge an online fee for a service. Customers pay by card and get their ticket straight away. QueueLess keeps a {PLATFORM_FEE_PERCENT}% platform fee and the rest goes to you.</p>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className={`rounded-full px-3 py-1 text-sm font-semibold ${c.ready ? "bg-emerald-100 text-emerald-900" : c.has_account ? "bg-amber-100 text-amber-900" : "bg-slate-100 text-slate-900"}`}>{c.ready ? "Payouts ready" : c.has_account ? "Setup not finished" : "Not set up"}</span>
+          {!c.ready && <form action={startPayoutSetupAction.bind(null, org.id)}><button className={btnPrimary} disabled={mode === "off"}>{mode === "off" ? "Billing not switched on" : c.has_account ? "Continue setup" : "Set up payouts"}</button></form>}
+          {c.ready && <Link href="/org" className={btnGhost}>Set fees on your branches</Link>}
+        </div>
+      </Card>
       <p className="mt-4 text-sm text-slate-700">The Pilot plan is free while we learn together. Prices shown are placeholders until pricing is confirmed.</p>
     </Page>
   );

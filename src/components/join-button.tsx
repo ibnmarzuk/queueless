@@ -1,13 +1,13 @@
 "use client";
 import { useActionState } from "react";
-import { joinAction, type FormState } from "@/app/actions";
+import { joinAction, payAndJoinAction, type FormState } from "@/app/actions";
 import { PRIORITY_REASONS, type TicketSource } from "@/lib/types";
 import { btnPrimary } from "./ui";
 
-export function JoinButton({ serviceId, source = "remote", label = "Join queue", disabled, priorityLane }: {
-  serviceId: string; source?: TicketSource; label?: string; disabled?: boolean; priorityLane?: boolean;
+export function JoinButton({ serviceId, source = "remote", label = "Join queue", disabled, priorityLane, fee }: {
+  serviceId: string; source?: TicketSource; label?: string; disabled?: boolean; priorityLane?: boolean; fee?: string;
 }) {
-  const [state, action, pending] = useActionState<FormState, FormData>(joinAction.bind(null, serviceId, source), {});
+  const [state, action, pending] = useActionState<FormState, FormData>((fee ? payAndJoinAction : joinAction).bind(null, serviceId, source), {});
   return (
     <form action={action} className="flex flex-col items-stretch gap-1 sm:items-end">
       {priorityLane && (
@@ -19,7 +19,8 @@ export function JoinButton({ serviceId, source = "remote", label = "Join queue",
           </select>
         </div>
       )}
-      <button className={btnPrimary} disabled={pending || disabled} type="submit">{pending ? "Joining…" : label}</button>
+      <button className={btnPrimary} disabled={pending || disabled} type="submit">{pending ? (fee ? "Opening payment…" : "Joining…") : fee ? `Pay ${fee} and join` : label}</button>
+      {fee && <p className="text-xs text-slate-700 sm:text-right">Pay online to skip the counter. You get your ticket straight after paying.</p>}
       {state.error && <p role="alert" className="text-sm font-medium text-red-700">{state.error}</p>}
     </form>
   );

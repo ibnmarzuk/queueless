@@ -4,7 +4,7 @@
 // FOR UPDATE SKIP LOCKED for call-next, and a unique index for one active ticket per customer+service.
 import { Pool, type PoolClient } from "pg";
 import {
-  Analytics, BillingInfo, BillingPatch, BranchAdmin, BranchDetail, BranchResult, Industry, Notification, OrgStatus, OrgSummary, Plan,
+  Analytics, BillingInfo, BillingPatch, ConnectInfo, BranchAdmin, BranchDetail, BranchResult, Industry, Notification, OrgStatus, OrgSummary, Plan,
   PRIORITY_REASONS, QueueError, StaffBoard, SupportInput, SupportRequest, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
 } from "./types";
 import { postcodeMatch } from "./postcode";
@@ -156,7 +156,7 @@ const toT = (r: any): Ticket => ({
   walkInName: r.walk_in_name ?? undefined, date: r.date, seq: r.seq, number: r.number, status: r.status, source: r.source,
   counterId: r.counter_id ?? undefined, createdAt: ms(r.created_at)!, calledAt: ms(r.called_at), servingAt: ms(r.serving_at),
   finishedAt: ms(r.finished_at), checkedInAt: ms(r.checked_in_at), rating: r.rating ?? undefined, comment: r.comment ?? undefined,
-  sample: r.sample, priority: r.priority ?? undefined,
+  sample: r.sample, priority: r.priority ?? undefined, paidAmount: r.paid_amount ?? undefined, payRef: r.pay_ref ?? undefined,
 });
 
 const haversine = (a: number, b: number, c: number, d: number) => {
@@ -255,7 +255,7 @@ export async function getBranch(branchId: string): Promise<BranchDetail | null> 
       lat: b.lat ?? null, lng: b.lng ?? null,
       hours: b.open_at === "00:00" && b.close_at === "23:59" && b.days.length === 7 ? "24 hours, every day" : `${b.open_at}–${b.close_at}`,
       services: sv.rows.map((x) => ({
-        id: x.id, name: x.name, prefix: x.prefix, waiting: x.waiting, est_wait_minutes: Math.ceil((x.waiting * x.avg) / counters), priority_lane: !!x.priority_lane,
+        id: x.id, name: x.name, prefix: x.prefix, waiting: x.waiting, est_wait_minutes: Math.ceil((x.waiting * x.avg) / counters), priority_lane: !!x.priority_lane, fee: x.fee ?? null,
       })),
     };
   });
@@ -271,8 +271,9 @@ export async function getService(serviceId: string) {
 }
 
 // ───────────── queue engine ─────────────
-export async function joinQueue(serviceId: string, source: TicketSource, customerId?: string, walkInName?: string, priority?: string): Promise<Ticket> {
+export async function joinQueue(serviceId: string, source: TicketSource, customerId?: string, walkInName?: string, priority?: string, pay?: { amount: number; ref: string }): Promise<Ticket> {
   return tx(async (c) => {
+    if (pay) { const done = (await c.query("select * from tickets where pay_ref=$1", [pay.ref])).rows[0]; if (done) return toT(done); }
     const sv = (await c.query("select s.*, b.name bname, o.status ostatus from services s join branches b on b.id=s.branch_id join organisations o on o.id=b.org_id where s.id=$1", [serviceId])).rows[0];
     if (!sv) throw new QueueError("service_unavailable");
     if (sv.ostatus !== "approved") throw new QueueError("organisation_unavailable");
@@ -296,10 +297,10 @@ export async function joinQueue(serviceId: string, source: TicketSource, custome
     let row;
     try {
       row = (await c.query(
-        `insert into tickets(id,service_id,branch_id,customer_id,walk_in_name,date,seq,number,status,source,priority)
-         values($1,$2,$3,$4,$5,$6,$7,$8,'waiting',$9,$10) returning *`,
+        `insert into tickets(id,service_id,branch_id,customer_id,walk_in_name,date,seq,number,status,source,priority,paid_amount,pay_ref)
+         values($1,$2,$3,$4,$5,$6,$7,$8,'waiting',$9,$10,$11,$12) returning *`,
         [uid(), serviceId, sv.branch_id, source === "walk_in" ? null : customerId, walkInName?.trim() || null, date, seq,
-          `${sv.prefix}-${String(seq).padStart(3, "0")}`, source, priority || null],
+          `${sv.prefix}-${String(seq).padStart(3, "0")}`, source, priority || null, pay?.amount ?? null, pay?.ref ?? null],
       )).rows[0];
     } catch (e: any) {
       if (e?.code === "23505") throw new QueueError("already_in_queue");
@@ -514,7 +515,7 @@ async function branchAdmins(c: Db, where: string, param: string): Promise<(Branc
     id: b.id, orgId: b.org_id, name: b.name, state: b.state, city: b.city, lga: b.lga ?? null, neighbourhood: b.neighbourhood ?? null,
     street: b.street, postcode: b.postcode ?? null, lat: b.lat ?? null, lng: b.lng ?? null, phone: null,
     open: b.open_at, close: b.close_at, days: b.days,
-    services: sv.rows.filter((x) => x.branch_id === b.id).map((x) => ({ id: x.id, name: x.name, prefix: x.prefix, avg: x.avg, active: !x.hidden, max_waiting: x.max_waiting ?? null, priority_lane: !!x.priority_lane })),
+    services: sv.rows.filter((x) => x.branch_id === b.id).map((x) => ({ id: x.id, name: x.name, prefix: x.prefix, avg: x.avg, active: !x.hidden, max_waiting: x.max_waiting ?? null, priority_lane: !!x.priority_lane, fee: x.fee ?? null })),
     counters: ct.rows.filter((x) => x.branch_id === b.id).map((x) => ({ id: x.id, name: x.name })),
   }));
 }
@@ -628,6 +629,45 @@ export async function recordBillingEvent(eventId: string): Promise<boolean> {
 }
 export async function getBillingCustomer(orgId: string): Promise<string | null> {
   return db(async (c) => (await c.query("select stripe_customer from organisations where id=$1", [orgId])).rows[0]?.stripe_customer ?? null);
+}
+export async function getConnect(orgId: string): Promise<ConnectInfo> {
+  return db(async (c) => {
+    const r = (await c.query("select stripe_account, connect_ready from organisations where id=$1", [orgId])).rows[0];
+    if (!r) throw new QueueError("not_found");
+    return { has_account: !!r.stripe_account, ready: !!r.connect_ready };
+  });
+}
+export async function getConnectAccount(orgId: string): Promise<string | null> {
+  return db(async (c) => (await c.query("select stripe_account from organisations where id=$1", [orgId])).rows[0]?.stripe_account ?? null);
+}
+export async function setConnect(orgId: string, p: { accountId?: string; ready?: boolean }) {
+  await tx(async (c) => {
+    const sets: string[] = []; const vals: unknown[] = [orgId];
+    if (p.accountId !== undefined) { vals.push(p.accountId); sets.push(`stripe_account=$${vals.length}`); }
+    if (p.ready !== undefined) { vals.push(p.ready); sets.push(`connect_ready=$${vals.length}`); }
+    if (!sets.length) return;
+    const r = (await c.query(`update organisations set ${sets.join(", ")} where id=$1 returning name, connect_ready`, vals)).rows[0];
+    if (!r) throw new QueueError("not_found");
+    await audit(c, `${r.name} payouts ${r.connect_ready ? "ready" : "set up in progress"}`);
+  });
+}
+export async function findOrgByAccount(accountId: string): Promise<string | null> {
+  return db(async (c) => (await c.query("select id from organisations where stripe_account=$1", [accountId])).rows[0]?.id ?? null);
+}
+export async function setServiceFee(serviceId: string, fee: number | null) {
+  if (fee != null && (!Number.isInteger(fee) || fee < 100 || fee > 10_000_000)) throw new QueueError("invalid_input");
+  await db(async (c) => {
+    if (!(await c.query("update services set fee=$2 where id=$1", [serviceId, fee])).rowCount) throw new QueueError("not_found");
+  });
+}
+export async function serviceFeeInfo(serviceId: string): Promise<{ fee: number | null; orgId: string; serviceName: string; orgName: string; branchId: string } | null> {
+  return db(async (c) => {
+    const r = (await c.query("select s.fee, s.name sname, s.branch_id, o.id oid, o.name oname from services s join branches b on b.id=s.branch_id join organisations o on o.id=b.org_id where s.id=$1", [serviceId])).rows[0];
+    return r ? { fee: r.fee ?? null, orgId: r.oid, serviceName: r.sname, orgName: r.oname, branchId: r.branch_id } : null;
+  });
+}
+export async function ticketByPayRef(ref: string): Promise<string | null> {
+  return db(async (c) => (await c.query("select id from tickets where pay_ref=$1", [ref])).rows[0]?.id ?? null);
 }
 export async function forgetBillingEvent(eventId: string) {
   await db((c) => c.query("delete from billing_events where id=$1", [eventId]));

@@ -3,22 +3,22 @@
 import { MATCH_RANK, postcodeMatch } from "./postcode";
 import {
   Analytics, BillingInfo, BillingPatch, BillingStatus, BranchAdmin, BranchDetail, BranchResult, Industry, Notification, OrgStatus, OrgSummary, Plan,
-  PRIORITY_REASONS, QueueError, StaffBoard, SupportInput, SupportRequest, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
+  PRIORITY_REASONS, ConnectInfo, QueueError, StaffBoard, SupportInput, SupportRequest, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
 } from "./types";
 
-interface Org { id: string; name: string; industry: Industry; status: OrgStatus; plan: Plan; createdAt: number; billing?: { status: BillingStatus; customerId?: string; subscriptionId?: string; renewsAt?: string } }
+interface Org { id: string; name: string; industry: Industry; status: OrgStatus; plan: Plan; createdAt: number; stripeAccount?: string; connectReady?: boolean; billing?: { status: BillingStatus; customerId?: string; subscriptionId?: string; renewsAt?: string } }
 interface Branch {
   id: string; orgId: string; name: string; state: string; city: string; lga?: string;
   neighbourhood?: string; street: string; postcode?: string; lat?: number; lng?: number;
   open: string; close: string; days: number[];
 }
-export interface Service { id: string; branchId: string; name: string; prefix: string; avg: number; hidden?: boolean; maxWaiting?: number; priorityLane?: boolean }
+export interface Service { id: string; branchId: string; name: string; prefix: string; avg: number; hidden?: boolean; maxWaiting?: number; priorityLane?: boolean; fee?: number }
 interface Counter { id: string; branchId: string; name: string }
 export interface Ticket {
   id: string; serviceId: string; branchId: string; customerId?: string; walkInName?: string;
   date: string; seq: number; number: string; status: TicketStatus; source: TicketSource;
   counterId?: string; createdAt: number; calledAt?: number; servingAt?: number; finishedAt?: number;
-  checkedInAt?: number; rating?: number; comment?: string; sample?: boolean; priority?: string;
+  checkedInAt?: number; rating?: number; comment?: string; sample?: boolean; priority?: string; paidAmount?: number; payRef?: string;
 }
 // Queue order: priority tickets first, then by arrival.
 const qOrder = (a: Ticket, b: Ticket) => (b.priority ? 1 : 0) - (a.priority ? 1 : 0) || a.seq - b.seq;
@@ -189,7 +189,7 @@ export function getBranch(branchId: string): BranchDetail | null {
     hours: b.open === "00:00" && b.close === "23:59" && b.days.length === 7 ? "24 hours, every day" : `${b.open}–${b.close}`,
     services: s.services.filter((x) => x.branchId === b.id && !x.hidden).map((x) => {
       const waiting = s.tickets.filter((t) => t.serviceId === x.id && t.date === today() && QUEUED.includes(t.status)).length;
-      return { id: x.id, name: x.name, prefix: x.prefix, waiting, est_wait_minutes: Math.ceil((waiting * x.avg) / counters), priority_lane: !!x.priorityLane };
+      return { id: x.id, name: x.name, prefix: x.prefix, waiting, est_wait_minutes: Math.ceil((waiting * x.avg) / counters), priority_lane: !!x.priorityLane, fee: x.fee ?? null };
     }),
   };
 }
@@ -225,8 +225,9 @@ function promote(s: State) {
   }
 }
 
-export function joinQueue(serviceId: string, source: TicketSource, customerId?: string, walkInName?: string, priority?: string): Ticket {
+export function joinQueue(serviceId: string, source: TicketSource, customerId?: string, walkInName?: string, priority?: string, pay?: { amount: number; ref: string }): Ticket {
   const s = S();
+  if (pay) { const done = s.tickets.find((t) => t.payRef === pay.ref); if (done) return done; }
   const sv = s.services.find((x) => x.id === serviceId);
   if (!sv) throw new QueueError("service_unavailable");
   const b = s.branches.find((x) => x.id === sv.branchId)!;
@@ -247,7 +248,7 @@ export function joinQueue(serviceId: string, source: TicketSource, customerId?: 
   const t: Ticket = {
     id: id(), serviceId, branchId: b.id, customerId: source === "walk_in" ? undefined : customerId,
     walkInName: walkInName?.trim() || undefined, date: today(), seq, number: `${sv.prefix}-${String(seq).padStart(3, "0")}`,
-    status: "waiting", source, createdAt: Date.now(), priority: priority || undefined,
+    status: "waiting", source, createdAt: Date.now(), priority: priority || undefined, paidAmount: pay?.amount, payRef: pay?.ref,
   };
   s.tickets.push(t);
   log(s, t.id, `joined:${source}`);
@@ -442,7 +443,7 @@ function branchAdmin(s: State, b: Branch): BranchAdmin {
     id: b.id, name: b.name, state: b.state, city: b.city, lga: b.lga ?? null, neighbourhood: b.neighbourhood ?? null,
     street: b.street, postcode: b.postcode ?? null, lat: b.lat ?? null, lng: b.lng ?? null, phone: null,
     open: b.open, close: b.close, days: b.days,
-    services: s.services.filter((x) => x.branchId === b.id).map((x) => ({ id: x.id, name: x.name, prefix: x.prefix, avg: x.avg, active: !x.hidden, max_waiting: x.maxWaiting ?? null, priority_lane: !!x.priorityLane })),
+    services: s.services.filter((x) => x.branchId === b.id).map((x) => ({ id: x.id, name: x.name, prefix: x.prefix, avg: x.avg, active: !x.hidden, max_waiting: x.maxWaiting ?? null, priority_lane: !!x.priorityLane, fee: x.fee ?? null })),
     counters: s.counters.filter((c) => c.branchId === b.id).map((c) => ({ id: c.id, name: c.name })),
   };
 }
@@ -554,6 +555,41 @@ export function recordBillingEvent(eventId: string): boolean {
 }
 export function getBillingCustomer(orgId: string): string | null {
   return S().orgs.find((x) => x.id === orgId)?.billing?.customerId ?? null;
+}
+export function getConnect(orgId: string): ConnectInfo {
+  const o = S().orgs.find((x) => x.id === orgId);
+  if (!o) throw new QueueError("not_found");
+  return { has_account: !!o.stripeAccount, ready: !!o.connectReady };
+}
+export function getConnectAccount(orgId: string): string | null {
+  return S().orgs.find((x) => x.id === orgId)?.stripeAccount ?? null;
+}
+export function setConnect(orgId: string, p: { accountId?: string; ready?: boolean }) {
+  const s = S();
+  const o = s.orgs.find((x) => x.id === orgId);
+  if (!o) throw new QueueError("not_found");
+  if (p.accountId !== undefined) o.stripeAccount = p.accountId;
+  if (p.ready !== undefined) o.connectReady = p.ready;
+  s.audit.push({ at: Date.now(), text: `${o.name} payouts ${o.connectReady ? "ready" : "set up in progress"}` });
+}
+export function findOrgByAccount(accountId: string): string | null {
+  return S().orgs.find((x) => x.stripeAccount === accountId)?.id ?? null;
+}
+export function setServiceFee(serviceId: string, fee: number | null) {
+  if (fee != null && (!Number.isInteger(fee) || fee < 100 || fee > 10_000_000)) throw new QueueError("invalid_input");
+  const sv = S().services.find((x) => x.id === serviceId);
+  if (!sv) throw new QueueError("not_found");
+  sv.fee = fee ?? undefined;
+}
+export function serviceFeeInfo(serviceId: string): { fee: number | null; orgId: string; serviceName: string; orgName: string; branchId: string } | null {
+  const s = S();
+  const sv = s.services.find((x) => x.id === serviceId);
+  const b = sv && s.branches.find((x) => x.id === sv.branchId);
+  const o = b && s.orgs.find((x) => x.id === b.orgId);
+  return sv && b && o ? { fee: sv.fee ?? null, orgId: o.id, serviceName: sv.name, orgName: o.name, branchId: b.id } : null;
+}
+export function ticketByPayRef(ref: string): string | null {
+  return S().tickets.find((t) => t.payRef === ref)?.id ?? null;
 }
 export function forgetBillingEvent(eventId: string) {
   S().billingEvents?.delete(eventId);

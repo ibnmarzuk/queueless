@@ -54,6 +54,42 @@ ok("cancelled subscription returns the org to the pilot plan", await p.getByText
 r = await send(evt("evt_other", "customer.created", {}));
 ok("unknown event types are acknowledged and ignored", (await r.json()).result === "ignored");
 
+// ── Stripe Connect: organisation gets paid by customers (simulated)
+await p.goto("/org/billing?org=org-adeyemi");
+ok("payouts start as not set up", await p.getByText("Not set up", { exact: true }).count() === 1);
+await p.goto("/org/branches/br-adeyemi");
+ok("fee form hidden until payouts are ready", await p.getByText(/set up payouts/i).count() > 0 && await p.getByLabel(/Online fee/).count() === 0);
+await p.goto("/org/billing?org=org-adeyemi");
+await p.getByRole("button", { name: "Set up payouts" }).click();
+await p.getByText("Payouts ready", { exact: true }).waitFor();
+ok("simulated payout setup marks the account ready (account.updated path)", true);
+await p.goto("/org/branches/br-adeyemi");
+const feeBox = p.getByLabel(/Online fee/).first();
+await feeBox.fill("1500");
+await p.getByRole("button", { name: /^Save fee/ }).first().click();
+await p.waitForLoadState("networkidle");
+await p.goto("/org/branches/br-adeyemi");
+ok("fee is saved", await p.getByLabel(/Online fee/).first().inputValue() === "1500");
+// customer pays and gets a ticket
+const cust = await (await browser.newContext({ baseURL: BASE })).newPage();
+await cust.goto("/branch/br-adeyemi");
+const payBtn = cust.getByRole("button", { name: /^Pay .* and join/ }).first();
+ok("customer sees Pay and join", await payBtn.count() === 1);
+await payBtn.click();
+await cust.getByText(/SIMULATED PAYMENT/).waitFor();
+ok("simulated payment page explains the platform fee split", await cust.getByText(/platform fee/).count() > 0);
+await cust.getByRole("button", { name: "Simulate successful payment" }).click();
+await cust.waitForURL(/\/ticket\//, { timeout: 15000 });
+ok("after paying the customer lands on their ticket", /\/ticket\//.test(cust.url()));
+// signed account.updated flips readiness off, then on
+r = await send(evt("evt_acct_off", "account.updated", { id: "acct_sim_org-adeyemi", charges_enabled: false, details_submitted: true, metadata: { org_id: "org-adeyemi" } }));
+ok("account.updated (not ready) accepted", r.status === 200);
+await p.goto("/org/billing?org=org-adeyemi");
+ok("payouts show not finished after Stripe says charges are disabled", await p.getByText("Setup not finished", { exact: true }).count() === 1);
+r = await send(evt("evt_acct_on", "account.updated", { id: "acct_sim_org-adeyemi", charges_enabled: true, details_submitted: true, metadata: { org_id: "org-adeyemi" } }));
+await p.goto("/org/billing?org=org-adeyemi");
+ok("account.updated (ready) restores payouts", await p.getByText("Payouts ready", { exact: true }).count() === 1);
+
 // ── access control
 const anon = await (await browser.newContext({ baseURL: BASE })).newPage();
 await anon.goto("/org/billing");

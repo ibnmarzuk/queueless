@@ -3,9 +3,9 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AddCounterForm, AddServiceForm, BranchForm } from "@/components/org-forms";
 import { Card, Page, PageHeader, btnGhost } from "@/components/ui";
-import { getBranchAdmin } from "@/lib/store";
+import { getBranchAdmin, getConnect } from "@/lib/store";
 import { assertBranch, requireRole } from "@/lib/session";
-import { setPriorityLaneAction, setQueueLimitAction, toggleServiceAction } from "@/app/actions";
+import { setPriorityLaneAction, setQueueLimitAction, setServiceFeeAction, toggleServiceAction } from "@/app/actions";
 
 export const metadata: Metadata = { title: "Manage branch" };
 export const dynamic = "force-dynamic";
@@ -16,6 +16,7 @@ export default async function BranchAdminPage({ params }: { params: Promise<{ id
   await assertBranch(id).catch(() => notFound());
   const b = await getBranchAdmin(id);
   if (!b) notFound();
+  const payoutsReady = (await getConnect(b.orgId)).ready;
   return (
     <Page>
       <Link href="/org" className="inline-flex items-center rounded-full bg-white px-4 py-2 text-sm font-semibold text-ink shadow-sm hover:bg-white/70">← Dashboard</Link>
@@ -34,6 +35,13 @@ export default async function BranchAdminPage({ params }: { params: Promise<{ id
                     <button className={btnGhost} aria-pressed={s.priority_lane}>{s.priority_lane ? "Priority line: on" : "Priority line: off"}<span className="sr-only"> for {s.name}. Press to turn {s.priority_lane ? "off" : "on"}</span></button>
                     <span className="ml-2 text-xs text-slate-700">Elderly, pregnant, disabled or urgent customers go ahead of the regular line.</span>
                   </form>
+                  {payoutsReady ? (
+                    <form action={setServiceFeeAction.bind(null, b.id, s.id)} className="flex basis-full flex-wrap items-center gap-2">
+                      <label htmlFor={`fee-${s.id}`} className="text-xs text-slate-700">Online fee (₦ or your plan currency)</label>
+                      <input id={`fee-${s.id}`} name="fee" type="number" min={1} max={100000} step="0.01" defaultValue={s.fee ? s.fee / 100 : ""} placeholder="free" className="min-h-9 w-28 rounded-xl border border-black/10 bg-white px-2 text-sm" />
+                      <button className={btnGhost}>Save<span className="sr-only"> fee for {s.name}</span></button>
+                    </form>
+                  ) : <p className="basis-full text-xs text-slate-700">To charge an online fee, <Link href={`/org/billing?org=${b.orgId}`} className="font-semibold underline">set up payouts</Link> first.</p>}
                   <form action={setQueueLimitAction.bind(null, b.id, s.id)} className="flex basis-full items-center gap-2">
                     <label htmlFor={`lim-${s.id}`} className="text-xs text-slate-700">Stop remote joining at</label>
                     <input id={`lim-${s.id}`} name="limit" type="number" min={1} max={5000} defaultValue={s.max_waiting ?? ""} placeholder="no limit" className="min-h-9 w-24 rounded-xl border border-black/10 bg-white px-2 text-sm" />
