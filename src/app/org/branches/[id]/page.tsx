@@ -57,7 +57,6 @@ export default async function BranchAdminPage({ params }: { params: Promise<{ id
             <h2 className="font-display mb-3 text-2xl font-bold text-ink">Counters</h2>
             <ul className="mb-4 flex flex-wrap gap-2">{b.counters.map((c) => <li key={c.id} className="rounded-full bg-slate-100 px-3 py-1 text-sm font-medium text-slate-800">{c.name}</li>)}</ul>
             <AddCounterForm branchId={b.id} />
-            <p className="mt-3 text-xs text-slate-700">Staff-to-counter assignment arrives with real staff accounts.</p>
           </Card>
         </div>
       </div>
