@@ -58,6 +58,14 @@ export interface SupportRequest {
 }
 export type SupportInput = { message: string; contact?: string; ticketRef?: string };
 
+export type BillingStatus = "free" | "active" | "past_due" | "canceled";
+export interface BillingInfo {
+  plan: Plan; status: BillingStatus; renews_at: string | null; has_customer: boolean;
+}
+export interface BillingPatch {
+  plan?: Plan; status?: BillingStatus; customerId?: string | null; subscriptionId?: string | null; renewsAt?: string | null;
+}
+
 export type Role = "staff" | "org" | "admin";
 export type OrgStatus = "pending" | "approved" | "suspended";
 export type Plan = "pilot" | "starter" | "growth";

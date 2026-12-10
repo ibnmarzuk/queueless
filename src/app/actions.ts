@@ -1,12 +1,13 @@
 "use server";
 
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import * as store from "@/lib/store";
 import { assertBranch, assertOrg, assertService, assertTicket, currentUser, getCustomerId, hasRole, liveAuth, requireRole, roleCookie, roleFromCode, SESSION_MAX_AGE, sessionCookie } from "@/lib/session";
 import * as auth from "@/lib/pg-auth";
 import { SLOW_DOWN, tooMany } from "@/lib/ratelimit";
+import { billingMode, createCheckout, createPortal, handleStripeEvent, isPaidPlan } from "@/lib/billing";
 import { errorText, Industry, INDUSTRIES, OrgStatus, Plan, QueueError, TicketAction, TicketSource } from "@/lib/types";
 
 export interface FormState { error?: string; ok?: string; values?: Record<string, string | string[]> }
@@ -286,6 +287,59 @@ export async function setSupportResolvedAction(supportId: string, resolved: bool
   await requireRole("admin", "/admin");
   await store.setSupportResolved(supportId, resolved);
   revalidatePath("/admin");
+}
+
+async function origin() {
+  const h = await headers();
+  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
+  return `${h.get("x-forwarded-proto") ?? (host.startsWith("localhost") ? "http" : "https")}://${host}`;
+}
+const billingBack = (orgId: string, err?: string) => `/org/billing?org=${encodeURIComponent(orgId)}${err ? `&error=${err}` : ""}`;
+
+export async function startCheckoutAction(orgId: string, plan: string) {
+  await requireRole("org", "/org/billing");
+  await assertOrg(orgId);
+  if (!isPaidPlan(plan) || billingMode() === "off") redirect(billingBack(orgId, "unavailable"));
+  let url: string;
+  try {
+    url = billingMode() === "stripe" ? await createCheckout(orgId, plan, await origin()) : `/org/billing/simulate?org=${encodeURIComponent(orgId)}&plan=${plan}`;
+  } catch {
+    redirect(billingBack(orgId, "checkout"));
+  }
+  redirect(url);
+}
+
+export async function openPortalAction(orgId: string) {
+  await requireRole("org", "/org/billing");
+  await assertOrg(orgId);
+  const b = await store.getBilling(orgId);
+  if (billingMode() !== "stripe" || !b.has_customer) redirect(billingBack(orgId, "unavailable"));
+  let url: string;
+  try {
+    // The Stripe customer id never leaves the server.
+    const o = await store.getBillingCustomer(orgId);
+    url = await createPortal(o!, await origin());
+  } catch {
+    redirect(billingBack(orgId, "portal"));
+  }
+  redirect(url);
+}
+
+/** Simulated mode only: completes the fake checkout by feeding the same event the real webhook would get. */
+export async function simulatePaymentAction(orgId: string, plan: string) {
+  await requireRole("org", "/org/billing");
+  await assertOrg(orgId);
+  if (billingMode() !== "simulated" || !isPaidPlan(plan)) redirect(billingBack(orgId, "unavailable"));
+  await handleStripeEvent({
+    id: `evt_sim_${crypto.randomUUID()}`, type: "checkout.session.completed",
+    data: { object: { mode: "subscription", client_reference_id: orgId, customer: `cus_sim_${orgId}`, subscription: `sub_sim_${orgId}`, metadata: { org_id: orgId, plan } } },
+  });
+  await handleStripeEvent({
+    id: `evt_sim_${crypto.randomUUID()}`, type: "invoice.paid",
+    data: { object: { customer: `cus_sim_${orgId}`, subscription: `sub_sim_${orgId}`, lines: { data: [{ period: { end: Math.floor(Date.now() / 1000) + 30 * 86400 } }] } } },
+  });
+  revalidatePath("/org/billing");
+  redirect(`/org/billing?org=${encodeURIComponent(orgId)}&paid=1`);
 }
 
 export async function setPriorityLaneAction(branchId: string, serviceId: string, on: boolean) {
