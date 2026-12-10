@@ -7,7 +7,7 @@ import * as store from "@/lib/store";
 import { assertBranch, assertOrg, assertService, assertTicket, currentUser, getCustomerId, hasRole, liveAuth, requireRole, roleCookie, roleFromCode, SESSION_MAX_AGE, sessionCookie } from "@/lib/session";
 import * as auth from "@/lib/pg-auth";
 import { SLOW_DOWN, tooMany } from "@/lib/ratelimit";
-import { billingMode, createCheckout, createPortal, handleStripeEvent, isPaidPlan } from "@/lib/billing";
+import { billingMode, createCheckout, createConnectAccount, createOnboardingLink, createPortal, createServiceCheckout, fetchAccountReady, handleStripeEvent, isPaidPlan } from "@/lib/billing";
 import { errorText, Industry, INDUSTRIES, OrgStatus, Plan, QueueError, TicketAction, TicketSource } from "@/lib/types";
 
 export interface FormState { error?: string; ok?: string; values?: Record<string, string | string[]> }
@@ -340,6 +340,84 @@ export async function simulatePaymentAction(orgId: string, plan: string) {
   });
   revalidatePath("/org/billing");
   redirect(`/org/billing?org=${encodeURIComponent(orgId)}&paid=1`);
+}
+
+// ───────── Stripe Connect: organisations get paid ─────────
+export async function startPayoutSetupAction(orgId: string) {
+  await requireRole("org", "/org/billing");
+  await assertOrg(orgId);
+  const mode = billingMode();
+  if (mode === "off") redirect(billingBack(orgId, "unavailable"));
+  let url: string;
+  try {
+    if (mode === "simulated") {
+      await store.setConnect(orgId, { accountId: `acct_sim_${orgId}`, ready: false });
+      await handleStripeEvent({ id: `evt_sim_${crypto.randomUUID()}`, type: "account.updated", data: { object: { id: `acct_sim_${orgId}`, charges_enabled: true, details_submitted: true, metadata: { org_id: orgId } } } });
+      url = `/org/billing?org=${encodeURIComponent(orgId)}&connect=return`;
+    } else {
+      let acct = await store.getConnectAccount(orgId);
+      if (!acct) { acct = await createConnectAccount(orgId); await store.setConnect(orgId, { accountId: acct }); }
+      url = await createOnboardingLink(acct, orgId, await origin());
+    }
+  } catch {
+    redirect(billingBack(orgId, "connect"));
+  }
+  redirect(url);
+}
+
+export async function setServiceFeeAction(branchId: string, serviceId: string, form: FormData) {
+  await requireRole("org", `/org/branches/${branchId}`);
+  await assertBranch(branchId);
+  await assertService(serviceId);
+  const raw = str(form, "fee");
+  const info = await store.serviceFeeInfo(serviceId);
+  if (!info) return;
+  if (raw !== "" && !(await store.getConnect(info.orgId)).ready) redirect(billingBack(info.orgId, "connect_first"));
+  try { await store.setServiceFee(serviceId, raw === "" ? null : Math.round(Number(raw) * 100)); } catch { /* invalid amount: leave unchanged */ }
+  revalidatePath(`/org/branches/${branchId}`);
+}
+
+/** Customer-facing: pay a service's fee online, then (via the webhook) get the ticket. */
+export async function payAndJoinAction(serviceId: string, source: TicketSource, _p?: FormState, form?: FormData): Promise<FormState> {
+  if (await tooMany("pay", 8, 10 * 60_000)) return { error: SLOW_DOWN };
+  const info = await store.serviceFeeInfo(serviceId);
+  const mode = billingMode();
+  if (!info?.fee || mode === "off" || !(await store.getConnect(info.orgId)).ready) return { error: errorText(new QueueError("fee_not_available")) };
+  const priority = (form && str(form, "priority")) || undefined;
+  const jar = await cookies();
+  let cid = await getCustomerId();
+  if (!cid) { cid = crypto.randomUUID(); jar.set("ql_cid", cid, { httpOnly: true, sameSite: "lax", maxAge: oneYear, path: "/" }); }
+  void source;
+  let url: string;
+  try {
+    url = mode === "stripe"
+      ? await createServiceCheckout({ orgId: info.orgId, accountId: (await store.getConnectAccount(info.orgId))!, serviceId, serviceName: info.serviceName, orgName: info.orgName, fee: info.fee, cid, priority }, await origin())
+      : `/pay/simulate?service=${encodeURIComponent(serviceId)}${priority ? `&priority=${encodeURIComponent(priority)}` : ""}`;
+  } catch {
+    return { error: errorText(new QueueError("payment_failed")) };
+  }
+  redirect(url);
+}
+
+/** Simulated mode only: completes the fake customer payment through the same code as the real webhook. */
+export async function simulateServicePaymentAction(serviceId: string, priority: string) {
+  if (billingMode() !== "simulated") redirect("/search");
+  const cid = await getCustomerId();
+  const info = await store.serviceFeeInfo(serviceId);
+  if (!cid || !info?.fee) redirect("/search");
+  const id = `cs_sim_${crypto.randomUUID()}`;
+  await handleStripeEvent({
+    id: `evt_sim_${crypto.randomUUID()}`, type: "checkout.session.completed",
+    data: { object: { id, mode: "payment", payment_status: "paid", amount_total: info.fee, payment_intent: `pi_sim_${id}`, metadata: { kind: "service_fee", org_id: info.orgId, service_id: serviceId, cid, ...(priority ? { priority } : {}) } } },
+  });
+  redirect(`/pay/complete?session_id=${id}`);
+}
+
+/** Called by the billing page after Stripe sends the organisation back: refresh payout status straight from Stripe. */
+export async function refreshPayoutStatus(orgId: string) {
+  if (billingMode() !== "stripe") return;
+  const acct = await store.getConnectAccount(orgId);
+  if (acct) { try { await store.setConnect(orgId, { ready: await fetchAccountReady(acct) }); } catch { /* shown as not ready */ } }
 }
 
 export async function setPriorityLaneAction(branchId: string, serviceId: string, on: boolean) {

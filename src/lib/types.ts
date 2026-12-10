@@ -44,6 +44,7 @@ export interface ServiceInfo {
   waiting: number;
   est_wait_minutes: number;
   priority_lane?: boolean;
+  fee?: number | null;
 }
 
 export interface BranchDetail extends BranchResult {
@@ -62,6 +63,7 @@ export type BillingStatus = "free" | "active" | "past_due" | "canceled";
 export interface BillingInfo {
   plan: Plan; status: BillingStatus; renews_at: string | null; has_customer: boolean;
 }
+export interface ConnectInfo { has_account: boolean; ready: boolean }
 export interface BillingPatch {
   plan?: Plan; status?: BillingStatus; customerId?: string | null; subscriptionId?: string | null; renewsAt?: string | null;
 }
@@ -96,7 +98,7 @@ export interface BranchAdmin {
   id: string; name: string; state: string; city: string; lga: string | null; neighbourhood: string | null;
   street: string; postcode: string | null; lat: number | null; lng: number | null; phone: string | null;
   open: string; close: string; days: number[];
-  services: { id: string; name: string; prefix: string; avg: number; active: boolean; max_waiting: number | null; priority_lane: boolean }[];
+  services: { id: string; name: string; prefix: string; avg: number; active: boolean; max_waiting: number | null; priority_lane: boolean; fee: number | null }[];
   counters: { id: string; name: string }[];
 }
 
@@ -151,6 +153,8 @@ export class QueueError extends Error {
 export const ERROR_TEXT: Record<string, string> = {
   priority_not_available: "Priority is not offered for this service.",
   message_too_short: "Please tell us a little more (at least 10 characters).",
+  payment_failed: "The payment could not be completed. Nothing was charged.",
+  fee_not_available: "This service cannot take online payments right now.",
   queue_full: "This queue is full right now. Please try again a little later.",
   already_in_queue: "You already have an active ticket for this service.",
   sign_in_required: "Please sign in to join a queue.",

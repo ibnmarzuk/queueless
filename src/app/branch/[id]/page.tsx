@@ -3,6 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { IconClock, IconPin, IndustryIcon } from "@/components/icons";
 import { BranchMap } from "@/components/branch-map";
+import { onlineFeeLabel } from "@/lib/billing";
 import { JoinButton } from "@/components/join-button";
 import { Card, Hero, Page } from "@/components/ui";
 import { getBranch } from "@/lib/store";
@@ -18,6 +19,7 @@ export async function generateMetadata({ params }: P): Promise<Metadata> {
 export default async function BranchPage({ params }: P) {
   const b = await getBranch((await params).id);
   if (!b) notFound();
+  const fees = Object.fromEntries(await Promise.all(b.services.map(async (s) => [s.id, await onlineFeeLabel(s.id)] as const)));
   const industry = INDUSTRIES.find((i) => i.value === b.industry)?.label;
   return (
     <Page>
@@ -51,7 +53,7 @@ export default async function BranchPage({ params }: P) {
                 <h3 className="font-display text-2xl font-bold text-ink">{s.name}</h3>
                 <p className="text-sm text-slate-700"><strong>{s.waiting}</strong> waiting · about <strong>{s.est_wait_minutes} min</strong></p>
               </div>
-              <JoinButton serviceId={s.id} label={`Join ${s.name} queue`} disabled={!b.is_open} priorityLane={s.priority_lane} />
+              <JoinButton serviceId={s.id} label={`Join ${s.name} queue`} disabled={!b.is_open} priorityLane={s.priority_lane} fee={fees[s.id]} />
             </li>
           ))}
         </ul>

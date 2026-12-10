@@ -129,3 +129,14 @@ Webhook: point Stripe at `https://<your-domain>/api/stripe/webhook` and subscrib
 Stripe does not open business accounts in Nigeria directly, so real naira payouts would need a supported-country entity, or a Nigerian gateway such as Paystack behind the same screens.
 
 Test it: `BILLING_SIMULATE=1 STRIPE_WEBHOOK_SECRET=whsec_test npx next start -p 3100`, then `node e2e/billing.mjs`.
+
+### Stripe Connect: organisations get paid by customers
+
+Organisations can charge an optional **online fee** per service. A customer pays by card and the ticket is created when payment is confirmed.
+
+- **Onboarding:** "Set up payouts" on the billing page creates a Stripe Express connected account and sends the organisation to Stripe's hosted onboarding. The `account.updated` webhook marks it ready (`charges_enabled` and `details_submitted`).
+- **Payment:** a destination charge via Stripe Checkout (`payment_intent_data[transfer_data][destination]` plus `application_fee_amount`). The platform fee is `PLATFORM_FEE_PERCENT` (default 5, max 50).
+- **Ticket:** only the `checkout.session.completed` webhook creates the ticket, so closing the tab after paying is safe. It is idempotent on the Checkout session id. If joining fails (for example the queue is full), the payment is refunded in Stripe mode.
+- **Env vars:** `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `CONNECT_COUNTRY` (default `US`), `PLATFORM_FEE_PERCENT`. Add `account.updated` to the webhook's events.
+- **Simulated mode** (`BILLING_SIMULATE=1`, no key): the same webhook code runs, driven by clearly labelled "SIMULATED" pages. No Stripe call is made and no money moves.
+- **Not verified:** real Stripe API calls (no test key was available), and Stripe's country support for Nigerian organisations. Fees are in the billing currency, not naira.
