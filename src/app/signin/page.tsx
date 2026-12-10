@@ -16,7 +16,7 @@ export default async function SignIn({ searchParams }: { searchParams: Promise<{
       <Card className="mt-6"><SignInForm action={signInAction} next={next} live={liveAuth()} /></Card>
       {liveAuth()
         ? <p className="mt-4 text-center text-xs text-slate-700">No account yet? Your organisation admin creates it for you and gives you a temporary password.</p>
-        : <p className="mt-4 text-center text-xs text-slate-700">Demo mode (no database connected): one access code per role. Real accounts switch on automatically when a database is connected.</p>}
+        : <p className="mt-4 text-center text-xs text-slate-700">Sign in with the access code you were given for your role.</p>}
     </Page>
   );
 }

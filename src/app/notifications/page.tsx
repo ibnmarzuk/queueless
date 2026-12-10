@@ -32,15 +32,7 @@ export default async function Notifications() {
           ))}
         </ul>
       )}
-      <Card className="mt-8">
-        <h2 className="font-semibold text-slate-900">Notification preferences</h2>
-        <p className="mt-1 text-sm text-slate-700">In-app notifications are on. Other channels need approved integrations and are not available yet.</p>
-        <ul className="mt-3 space-y-2 text-sm">
-          {[["In-app", true], ["SMS", false], ["WhatsApp", false], ["Email", false]].map(([l, on]) => (
-            <li key={String(l)} className="flex items-center justify-between rounded-xl bg-slate-50 px-3 py-2"><span className="font-medium text-slate-900">{l}</span><span className={on ? "font-semibold text-emerald-800" : "text-slate-600"}>{on ? "On" : "Coming soon"}</span></li>
-          ))}
-        </ul>
-      </Card>
+      <p className="mt-8 text-sm text-slate-700">Alerts appear here and, if you turned on phone alerts for a ticket, on your device.</p>
     </Page>
   );
 }

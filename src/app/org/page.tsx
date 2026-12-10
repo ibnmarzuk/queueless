@@ -30,7 +30,7 @@ export default async function OrgDashboard({ searchParams }: { searchParams: Pro
         actions={
           <form method="get" className="flex flex-wrap items-end gap-2">
             <div>
-              <label htmlFor="org" className="mb-1 block text-sm font-medium text-slate-800">Organisation (demo switcher)</label>
+              <label htmlFor="org" className="mb-1 block text-sm font-medium text-slate-800">Organisation</label>
               <select id="org" name="org" defaultValue={org.id} className="min-h-11 rounded-2xl border border-black/10 bg-white px-4 text-base">{orgs.map((o) => <option key={o.id} value={o.id}>{o.name}</option>)}</select>
             </div>
             <div>
@@ -57,7 +57,7 @@ export default async function OrgDashboard({ searchParams }: { searchParams: Pro
           <Stat label="No-show rate" value={dash(a.totals.no_show_rate, "%")} />
           <Stat label="Satisfaction" value={a.totals.avg_rating == null ? "–" : `${a.totals.avg_rating}/5`} hint={`${a.totals.ratings} ratings`} />
         </div>
-        <p className="mt-2 text-xs text-slate-700">Includes sample history so the dashboard is not empty in the demo. Real activity adds to it live.</p>
+        <p className="mt-2 text-xs text-slate-700">Includes sample history. Real activity adds to it live.</p>
       </section>
 
       <div className="mt-6 grid gap-4 lg:grid-cols-2">

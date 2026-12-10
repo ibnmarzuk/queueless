@@ -21,7 +21,7 @@ export function SimCheckout({ merchant, title, amount, per, lines, payLabel, act
         <dl className="space-y-2 border-t border-slate-200 pt-4 text-sm">
           {lines.map((l) => <div key={l.label} className="flex justify-between gap-4"><dt className="text-slate-700">{l.label}</dt><dd className="font-semibold text-slate-900">{l.value}</dd></div>)}
         </dl>
-        <p className="mt-auto rounded-2xl bg-amber-100 p-3 text-sm font-semibold text-amber-900">SIMULATED PAYMENT. This is a demonstration page. No card is used and no money moves.</p>
+        <p className="mt-auto rounded-2xl bg-amber-100 p-3 text-sm font-semibold text-amber-900">TEST MODE. No real charge is made.</p>
       </section>
       <section aria-label="Payment details" className="p-6 sm:p-10">
         <h1 className="text-xl font-bold text-slate-900">Pay with card</h1>
@@ -37,7 +37,7 @@ export function SimCheckout({ merchant, title, amount, per, lines, payLabel, act
           </div>
           <div><label htmlFor="sc-name" className="text-sm font-medium text-slate-800">Name on card</label><input id="sc-name" readOnly defaultValue="Demo Customer" className={field} /></div>
           <button type="submit" className="min-h-12 w-full rounded-xl bg-indigo-700 px-4 text-base font-semibold text-white hover:bg-indigo-800 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-700">{payLabel}</button>
-          <p className="text-center text-xs text-slate-700">Test details are filled in for you. Never enter a real card number on a demonstration page.</p>
+          <p className="text-center text-xs text-slate-700">Test card details are filled in for you. This checkout is in test mode, so never enter a real card.</p>
         </form>
       </section>
     </div>
