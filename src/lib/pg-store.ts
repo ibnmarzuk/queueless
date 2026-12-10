@@ -4,7 +4,7 @@
 // FOR UPDATE SKIP LOCKED for call-next, and a unique index for one active ticket per customer+service.
 import { Pool, type PoolClient } from "pg";
 import {
-  Analytics, BranchAdmin, BranchDetail, BranchResult, Industry, Notification, OrgStatus, OrgSummary, Plan,
+  Analytics, BillingInfo, BillingPatch, BranchAdmin, BranchDetail, BranchResult, Industry, Notification, OrgStatus, OrgSummary, Plan,
   PRIORITY_REASONS, QueueError, StaffBoard, SupportInput, SupportRequest, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
 } from "./types";
 import { postcodeMatch } from "./postcode";
@@ -592,6 +592,45 @@ export async function setSupportResolved(supportId: string, resolved: boolean) {
   await db(async (c) => {
     if (!(await c.query("update support_requests set resolved=$2 where id=$1", [supportId, resolved])).rowCount) throw new QueueError("not_found");
   });
+}
+export async function getBilling(orgId: string): Promise<BillingInfo> {
+  return db(async (c) => {
+    const r = (await c.query("select plan, billing_status, renews_at, stripe_customer from organisations where id=$1", [orgId])).rows[0];
+    if (!r) throw new QueueError("not_found");
+    return { plan: r.plan, status: r.billing_status, renews_at: r.renews_at ? iso(r.renews_at) : null, has_customer: !!r.stripe_customer };
+  });
+}
+export async function setBilling(orgId: string, p: BillingPatch) {
+  await tx(async (c) => {
+    const sets: string[] = []; const vals: unknown[] = [orgId];
+    const add = (col: string, v: unknown) => { vals.push(v); sets.push(`${col}=$${vals.length}`); };
+    if (p.plan) add("plan", p.plan);
+    if (p.status) add("billing_status", p.status);
+    if (p.customerId !== undefined) add("stripe_customer", p.customerId);
+    if (p.subscriptionId !== undefined) add("stripe_subscription", p.subscriptionId);
+    if (p.renewsAt !== undefined) add("renews_at", p.renewsAt);
+    if (!sets.length) return;
+    const r = (await c.query(`update organisations set ${sets.join(", ")} where id=$1 returning name, plan, billing_status`, vals)).rows[0];
+    if (!r) throw new QueueError("not_found");
+    await audit(c, `${r.name} billing: ${r.billing_status}, plan ${r.plan}`);
+  });
+}
+export async function findOrgByStripe(customerId?: string, subscriptionId?: string): Promise<string | null> {
+  if (!customerId && !subscriptionId) return null;
+  return db(async (c) => (await c.query(
+    "select id from organisations where ($1::text is not null and stripe_subscription=$1) or ($2::text is not null and stripe_customer=$2) limit 1",
+    [subscriptionId ?? null, customerId ?? null],
+  )).rows[0]?.id ?? null);
+}
+/** True the first time an event id is seen, so a re-delivered webhook is applied once. */
+export async function recordBillingEvent(eventId: string): Promise<boolean> {
+  return db(async (c) => ((await c.query("insert into billing_events(id) values($1) on conflict do nothing", [eventId])).rowCount ?? 0) > 0);
+}
+export async function getBillingCustomer(orgId: string): Promise<string | null> {
+  return db(async (c) => (await c.query("select stripe_customer from organisations where id=$1", [orgId])).rows[0]?.stripe_customer ?? null);
+}
+export async function forgetBillingEvent(eventId: string) {
+  await db((c) => c.query("delete from billing_events where id=$1", [eventId]));
 }
 export async function setQueueLimit(serviceId: string, limit: number | null) {
   if (limit != null && (!Number.isInteger(limit) || limit < 1 || limit > 5000)) throw new QueueError("invalid_input");

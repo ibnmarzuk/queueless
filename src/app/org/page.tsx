@@ -80,6 +80,7 @@ export default async function OrgDashboard({ searchParams }: { searchParams: Pro
           <h2 id="br" className="font-display text-2xl font-bold text-ink">Branches</h2>
           <div className="flex gap-2">
             {me && <Link href="/team" className={btnGhost}>Team &amp; logins</Link>}
+            <Link href={`/org/billing?org=${org.id}`} className={btnGhost}>Plan &amp; billing</Link>
             <Link href={`/org/branches/new?org=${org.id}`} className={btnPrimary}>Add branch</Link>
           </div>
         </div>

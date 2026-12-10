@@ -68,6 +68,11 @@ create table if not exists support_requests (
   id text primary key, message text not null, contact text, ticket_ref text,
   created_at timestamptz not null default now(), resolved boolean not null default false
 );
+alter table organisations add column if not exists billing_status text not null default 'free';
+alter table organisations add column if not exists stripe_customer text;
+alter table organisations add column if not exists stripe_subscription text;
+alter table organisations add column if not exists renews_at timestamptz;
+create table if not exists billing_events (id text primary key, at timestamptz not null default now());
 alter table services add column if not exists max_waiting int;
 alter table services add column if not exists priority_lane boolean not null default false;
 alter table tickets add column if not exists priority text;

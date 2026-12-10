@@ -2,11 +2,11 @@
 // so the whole product can be run and tested without a Supabase project.
 import { MATCH_RANK, postcodeMatch } from "./postcode";
 import {
-  Analytics, BranchAdmin, BranchDetail, BranchResult, Industry, Notification, OrgStatus, OrgSummary, Plan,
+  Analytics, BillingInfo, BillingPatch, BillingStatus, BranchAdmin, BranchDetail, BranchResult, Industry, Notification, OrgStatus, OrgSummary, Plan,
   PRIORITY_REASONS, QueueError, StaffBoard, SupportInput, SupportRequest, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
 } from "./types";
 
-interface Org { id: string; name: string; industry: Industry; status: OrgStatus; plan: Plan; createdAt: number }
+interface Org { id: string; name: string; industry: Industry; status: OrgStatus; plan: Plan; createdAt: number; billing?: { status: BillingStatus; customerId?: string; subscriptionId?: string; renewsAt?: string } }
 interface Branch {
   id: string; orgId: string; name: string; state: string; city: string; lga?: string;
   neighbourhood?: string; street: string; postcode?: string; lat?: number; lng?: number;
@@ -26,7 +26,7 @@ interface Notif { id: string; customerId: string; ticketId: string; kind: Notifi
 export interface State {
   orgs: Org[]; branches: Branch[]; services: Service[]; counters: Counter[]; tickets: Ticket[];
   seqs: Map<string, number>; events: { ticketId: string; event: string; at: number }[];
-  notifs: Notif[]; audit: { at: number; text: string }[]; support: { id: string; message: string; contact: string | null; ticketRef: string | null; at: number; resolved: boolean }[];
+  billingEvents?: Set<string>; notifs: Notif[]; audit: { at: number; text: string }[]; support: { id: string; message: string; contact: string | null; ticketRef: string | null; at: number; resolved: boolean }[];
 }
 
 const ACTIVE: TicketStatus[] = ["waiting", "notified", "called", "serving"];
@@ -522,6 +522,41 @@ export function setSupportResolved(supportId: string, resolved: boolean) {
   const r = S().support.find((x) => x.id === supportId);
   if (!r) throw new QueueError("not_found");
   r.resolved = resolved;
+}
+export function getBilling(orgId: string): BillingInfo {
+  const o = S().orgs.find((x) => x.id === orgId);
+  if (!o) throw new QueueError("not_found");
+  return { plan: o.plan, status: o.billing?.status ?? "free", renews_at: o.billing?.renewsAt ?? null, has_customer: !!o.billing?.customerId };
+}
+export function setBilling(orgId: string, p: BillingPatch) {
+  const s = S();
+  const o = s.orgs.find((x) => x.id === orgId);
+  if (!o) throw new QueueError("not_found");
+  const b = (o.billing ??= { status: "free" });
+  if (p.plan) o.plan = p.plan;
+  if (p.status) b.status = p.status;
+  if (p.customerId !== undefined) b.customerId = p.customerId ?? undefined;
+  if (p.subscriptionId !== undefined) b.subscriptionId = p.subscriptionId ?? undefined;
+  if (p.renewsAt !== undefined) b.renewsAt = p.renewsAt ?? undefined;
+  s.audit.push({ at: Date.now(), text: `${o.name} billing: ${p.status ?? b.status}${p.plan ? `, plan ${p.plan}` : ""}` });
+}
+export function findOrgByStripe(customerId?: string, subscriptionId?: string): string | null {
+  const o = S().orgs.find((x) => (subscriptionId && x.billing?.subscriptionId === subscriptionId) || (customerId && x.billing?.customerId === customerId));
+  return o?.id ?? null;
+}
+/** True the first time an event id is seen, so a re-delivered webhook is applied once. */
+export function recordBillingEvent(eventId: string): boolean {
+  const s = S();
+  const seen = (s.billingEvents ??= new Set());
+  if (seen.has(eventId)) return false;
+  seen.add(eventId);
+  return true;
+}
+export function getBillingCustomer(orgId: string): string | null {
+  return S().orgs.find((x) => x.id === orgId)?.billing?.customerId ?? null;
+}
+export function forgetBillingEvent(eventId: string) {
+  S().billingEvents?.delete(eventId);
 }
 export function setQueueLimit(serviceId: string, limit: number | null) {
   if (limit != null && (!Number.isInteger(limit) || limit < 1 || limit > 5000)) throw new QueueError("invalid_input");

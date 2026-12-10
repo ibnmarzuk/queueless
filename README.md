@@ -26,6 +26,7 @@ Working MVP against the PRD, running on an **in-memory demo backend** (`src/lib/
 | Remote-joining rule: organisations can stop remote joins once a service has N people waiting | Built |
 | Map on each branch page (Google Maps embed + directions link, no API key) | Built |
 | Help and support: public /help form, admin inbox with resolve | Built |
+| Plan billing with Stripe Checkout (test mode or simulated), webhooks, billing page | Built, off until keys are set |
 | University clearance workflow, PostGIS | Not started |
 
 ## Run it
@@ -110,3 +111,21 @@ Customers can tap **Turn on alerts** on their ticket. When they become "next", a
 ## Postcode search
 
 Type a postcode (3 to 6 digits) on the search page. Nigerian postcodes are six digits and hierarchical, so branches are ranked by how many leading digits they share with the postcode you type: **same postcode**, then **same area** (first four digits), then **same town** (first three), each labelled on the result. Within a group the nearest (if location is on), then the shortest wait, comes first. This is a postal-hierarchy ranking, not a measured distance; "Use my location" gives real distance. The demo branch postcodes are illustrative.
+
+## Billing (Stripe)
+
+Organisations choose the Starter or Growth plan at `/org/billing`. The Pilot plan stays free. Billing has three modes, picked by environment variables:
+
+| Mode | Turned on by | What happens |
+|---|---|---|
+| `off` (default) | nothing set | Billing page shows prices but the buttons are disabled. Plans are changed by the platform admin only. |
+| `simulated` | `BILLING_SIMULATE=1`, no `STRIPE_SECRET_KEY` | A clearly labelled fake checkout. It feeds the same events through the same code as the real webhook. For demos only. |
+| `stripe` | `STRIPE_SECRET_KEY` | Real Stripe Checkout (subscriptions). Use a **test-mode** key (`sk_test_...`) from a Stripe sandbox to pay with test card `4242 4242 4242 4242`. |
+
+Variables: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` (`whsec_...`), optional `BILLING_CURRENCY` (default `usd`), `PRICE_STARTER` and `PRICE_GROWTH` (smallest currency unit per month; the defaults are placeholders). Never commit keys; set them in Vercel.
+
+Webhook: point Stripe at `https://<your-domain>/api/stripe/webhook` and subscribe to `checkout.session.completed`, `invoice.paid`, `invoice.payment_failed`, `customer.subscription.updated`, `customer.subscription.deleted`. Every request is verified with the signing secret, stale requests are refused, and each event id is applied once.
+
+Stripe does not open business accounts in Nigeria directly, so real naira payouts would need a supported-country entity, or a Nigerian gateway such as Paystack behind the same screens.
+
+Test it: `BILLING_SIMULATE=1 STRIPE_WEBHOOK_SECRET=whsec_test npx next start -p 3100`, then `node e2e/billing.mjs`.
