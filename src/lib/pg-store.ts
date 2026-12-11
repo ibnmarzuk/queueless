@@ -5,7 +5,7 @@
 import { Pool, type PoolClient } from "pg";
 import {
   Analytics, BillingInfo, BillingPatch, ConnectInfo, BranchAdmin, BranchDetail, BranchResult, Industry, Notification, OrgStatus, OrgSummary, Plan,
-  PRIORITY_REASONS, QueueError, StaffBoard, SupportInput, SupportRequest, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
+  PRIORITY_CAP, PRIORITY_REASONS, QueueError, StaffBoard, SupportInput, SupportRequest, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
 } from "./types";
 import { postcodeMatch } from "./postcode";
 import { buildSeed, byRelevance, computeAnalytics, validBranch, type BranchInput, type SearchInput, type Ticket } from "./demo-store";
@@ -278,6 +278,10 @@ export async function joinQueue(serviceId: string, source: TicketSource, custome
     if (!sv) throw new QueueError("service_unavailable");
     if (sv.ostatus !== "approved") throw new QueueError("organisation_unavailable");
     if (priority && (!sv.priority_lane || !PRIORITY_REASONS.some((r) => r.value === priority))) throw new QueueError("priority_not_available");
+    if (priority && source !== "walk_in") {
+      const np = (await c.query(`select count(*)::int n from tickets where service_id=$1 and date=$2 and priority is not null and status in ${QUEUED}`, [serviceId, today()])).rows[0].n;
+      if (np >= PRIORITY_CAP) throw new QueueError("priority_full");
+    }
     if (source === "walk_in") {
       if (!walkInName?.trim()) throw new QueueError("walk_in_name_required");
     } else {
