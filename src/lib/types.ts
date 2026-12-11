@@ -4,6 +4,9 @@ export type TicketStatus =
 export type TicketSource = "remote" | "qr" | "walk_in";
 export type TicketAction = "serving" | "served" | "skip" | "no_show" | "recall" | "cancel";
 
+/** Most priority tickets that may wait at once per service for remote or QR joins (staff can always add more). */
+export const PRIORITY_CAP = 5;
+
 export const PRIORITY_REASONS: { value: string; label: string }[] = [
   { value: "elderly", label: "Elderly (65 or older)" },
   { value: "pregnant", label: "Pregnant" },
@@ -152,6 +155,7 @@ export class QueueError extends Error {
 
 export const ERROR_TEXT: Record<string, string> = {
   priority_not_available: "Priority is not offered for this service.",
+  priority_full: "The priority line is full right now. You can join the regular line instead.",
   message_too_short: "Please tell us a little more (at least 10 characters).",
   payment_failed: "The payment could not be completed. Nothing was charged.",
   fee_not_available: "This service cannot take online payments right now.",

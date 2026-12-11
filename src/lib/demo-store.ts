@@ -3,7 +3,7 @@
 import { MATCH_RANK, postcodeMatch } from "./postcode";
 import {
   Analytics, BillingInfo, BillingPatch, BillingStatus, BranchAdmin, BranchDetail, BranchResult, Industry, Notification, OrgStatus, OrgSummary, Plan,
-  PRIORITY_REASONS, ConnectInfo, QueueError, StaffBoard, SupportInput, SupportRequest, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
+  PRIORITY_CAP, PRIORITY_REASONS, ConnectInfo, QueueError, StaffBoard, SupportInput, SupportRequest, StaffTicket, TicketAction, TicketSource, TicketStatus, TicketView,
 } from "./types";
 
 interface Org { id: string; name: string; industry: Industry; status: OrgStatus; plan: Plan; createdAt: number; stripeAccount?: string; connectReady?: boolean; billing?: { status: BillingStatus; customerId?: string; subscriptionId?: string; renewsAt?: string } }
@@ -242,6 +242,7 @@ export function joinQueue(serviceId: string, source: TicketSource, customerId?: 
       throw new QueueError("queue_full");
   }
   if (priority && (!sv.priorityLane || !PRIORITY_REASONS.some((r) => r.value === priority))) throw new QueueError("priority_not_available");
+  if (priority && source !== "walk_in" && s.tickets.filter((t) => t.serviceId === serviceId && t.date === today() && t.priority && QUEUED.includes(t.status)).length >= PRIORITY_CAP) throw new QueueError("priority_full");
   const key = `${serviceId}|${today()}`;
   const seq = (s.seqs.get(key) ?? 0) + 1;
   s.seqs.set(key, seq);
